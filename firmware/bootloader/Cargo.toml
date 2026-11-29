@@ -18,6 +18,8 @@ cortex-m-rt     = { workspace = true }
 defmt           = { workspace = true, optional = true }
 defmt-rtt       = { workspace = true, optional = true }
 panic-probe     = { workspace = true, optional = true }
+embedded-hal-nb = "1"
+nb              = "1"
 
 [build-dependencies]
 boot-core       = { workspace = true, features = ["build"] }

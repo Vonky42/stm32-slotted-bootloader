@@ -1,0 +1,151 @@
+use crate::{HEADER_SIZE, SLOT_COUNT, SlotError, SlotHeader, Slots};
+
+use super::{MessageError, encode_frame, tag};
+
+/// Per-slot status byte
+mod status {
+    pub const OK: u8 = 0x00; // + 48 header bytes
+    pub const EMPTY: u8 = 0x01; // -
+    pub const BAD_MAGIC: u8 = 0x02; // + magic u32
+    pub const BAD_HEADER_CRC: u8 = 0x03; // + stored u32, computed u32
+    pub const WRONG_SLOT: u8 = 0x04; // + built_for u8, found_in u8
+    pub const BAD_SIZE: u8 = 0x05; // + size u32
+    pub const BAD_IMAGE_CRC: u8 = 0x06; // + stored u32, computed u32
+    pub const BAD_VECTORS: u8 = 0x07; // + msp u32, rv u32
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Event {
+    Slots(Slots),
+}
+
+const SLOT_PAYLOAD_MAX: usize = HEADER_SIZE as usize + 1;
+const HEADER_LEN: usize = size_of::<SlotHeader>();
+
+impl Event {
+    pub fn encode(&self, dst: &mut [u8]) -> usize {
+        let mut buf = [0u8; SLOT_PAYLOAD_MAX];
+        let (opcode, len) = match self {
+            Event::Slots(slots) => (tag::SLOTS, encode_slots(slots, &mut buf)),
+        };
+        encode_frame(opcode, &buf[..len], dst)
+    }
+
+    pub fn decode(tag: u8, payload: &[u8]) -> Result<Self, MessageError> {
+        match tag {
+            tag::SLOTS => decode_slots(payload).map(Event::Slots),
+            other => Err(MessageError::UnknownTag(other)),
+        }
+    }
+}
+
+fn encode_slots(slots: &Slots, dst: &mut [u8]) -> usize {
+    let mut n = 0;
+    for slot in slots {
+        n += encode_slot(slot, &mut dst[n..]);
+    }
+    n
+}
+
+fn encode_slot(slot: &Result<SlotHeader, SlotError>, dst: &mut [u8]) -> usize {
+    let header;
+    let mut buf = [0u8; 8]; // at most two u32 required
+    let (status, fields): (u8, &[u8]) = match slot {
+        Ok(h) => {
+            header = h.as_bytes();
+            (status::OK, &header)
+        }
+        Err(SlotError::Empty) => (status::EMPTY, &[]),
+        Err(SlotError::BadMagic(magic)) => {
+            buf[..4].copy_from_slice(&magic.to_le_bytes());
+            (status::BAD_MAGIC, &buf[..4])
+        }
+        Err(SlotError::BadHeaderCrc { stored, computed }) => {
+            buf[..4].copy_from_slice(&stored.to_le_bytes());
+            buf[4..8].copy_from_slice(&computed.to_le_bytes());
+            (status::BAD_HEADER_CRC, &buf[..8])
+        }
+        Err(SlotError::WrongSlot {
+            built_for,
+            found_in,
+        }) => {
+            buf[0] = *built_for;
+            buf[1] = *found_in;
+            (status::WRONG_SLOT, &buf[..2])
+        }
+        Err(SlotError::BadSize(size)) => {
+            buf[..4].copy_from_slice(&size.to_le_bytes());
+            (status::BAD_SIZE, &buf[..4])
+        }
+        Err(SlotError::BadImageCrc { stored, computed }) => {
+            buf[..4].copy_from_slice(&stored.to_le_bytes());
+            buf[4..8].copy_from_slice(&computed.to_le_bytes());
+            (status::BAD_IMAGE_CRC, &buf[..8])
+        }
+        Err(SlotError::BadVectors { msp, rv }) => {
+            buf[..4].copy_from_slice(&msp.to_le_bytes());
+            buf[4..8].copy_from_slice(&rv.to_le_bytes());
+            (status::BAD_VECTORS, &buf[..8])
+        }
+    };
+    dst[0] = status;
+    dst[1..1 + fields.len()].copy_from_slice(fields);
+    1 + fields.len()
+}
+
+fn decode_slots(payload: &[u8]) -> Result<Slots, MessageError> {
+    let mut rest = payload;
+    let mut slots: Slots = core::array::from_fn(|_| Err(SlotError::Empty));
+    for slot in &mut slots {
+        *slot = decode_slot(&mut rest)?;
+    }
+    if !rest.is_empty() {
+        return Err(MessageError::BadLength);
+    }
+    Ok(slots)
+}
+
+fn decode_slot(rest: &mut &[u8]) -> Result<Result<SlotHeader, SlotError>, MessageError> {
+    let [status] = *take::<1>(rest)?;
+    Ok(match status {
+        status::OK => Ok(SlotHeader::from_bytes(take::<HEADER_LEN>(rest)?)),
+        status::EMPTY => Err(SlotError::Empty),
+        status::BAD_MAGIC => Err(SlotError::BadMagic(take_u32(rest)?)),
+        status::BAD_HEADER_CRC => Err(SlotError::BadHeaderCrc {
+            stored: take_u32(rest)?,
+            computed: take_u32(rest)?,
+        }),
+        status::WRONG_SLOT => {
+            let [built_for, found_in] = *take::<2>(rest)?;
+            Err(SlotError::WrongSlot {
+                built_for,
+                found_in,
+            })
+        }
+        status::BAD_SIZE => Err(SlotError::BadSize(take_u32(rest)?)),
+        status::BAD_IMAGE_CRC => Err(SlotError::BadImageCrc {
+            stored: take_u32(rest)?,
+            computed: take_u32(rest)?,
+        }),
+        status::BAD_VECTORS => Err(SlotError::BadVectors {
+            msp: take_u32(rest)?,
+            rv: take_u32(rest)?,
+        }),
+        other => return Err(MessageError::BadStatus(other)),
+    })
+}
+
+/// Splits `N` bytes off the front of `rest`, or fails with `BadLength`.
+fn take<'a, const N: usize>(rest: &mut &'a [u8]) -> Result<&'a [u8; N], MessageError> {
+    let (head, tail) = rest
+        .split_first_chunk::<N>()
+        .ok_or(MessageError::BadLength)?;
+    *rest = tail;
+    Ok(head)
+}
+
+/// Take a u32
+fn take_u32(rest: &mut &[u8]) -> Result<u32, MessageError> {
+    Ok(u32::from_le_bytes(*take::<4>(rest)?))
+}

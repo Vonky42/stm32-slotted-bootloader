@@ -10,6 +10,8 @@ use boot_backend::{default_slot, jump_to_slot, scan_slots};
 use boot_core::Duration;
 use boot_frontend::{Action, BootMenu, LedIndicator, SingleButton};
 use cortex_m_rt::entry;
+use embedded_hal_nb::serial::Write;
+use nb::block;
 
 // Debug logging
 #[cfg(feature = "defmt")]
@@ -28,6 +30,13 @@ pub const MENU_TIMEOUT: Option<Duration> = Some(Duration::from_millis(30_000)); 
 fn main() -> ! {
     // Initialized peripherals
     let mut board = Board::init();
+
+    // DEBUG
+    let _ = block!(board.uart.write(b'P'));
+    let _ = block!(board.uart.write(b'O'));
+    let _ = block!(board.uart.write(b'A'));
+    let _ = block!(board.uart.write(b'R'));
+    let _ = block!(board.uart.write(b'D'));
 
     // Scan the flash slots
     let slots = scan_slots();

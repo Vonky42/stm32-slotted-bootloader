@@ -6,6 +6,7 @@ mod layout;
 #[cfg(feature = "build")]
 mod memory_x;
 mod patch;
+mod protocol;
 mod time;
 mod validate;
 

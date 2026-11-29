@@ -419,6 +419,8 @@ dependencies = [
  "cortex-m-rt",
  "defmt",
  "defmt-rtt",
+ "embedded-hal-nb",
+ "nb 1.1.0",
  "panic-probe",
  "stm32f4xx-hal",
 ]
