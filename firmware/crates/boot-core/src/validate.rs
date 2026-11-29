@@ -1,4 +1,4 @@
-use crate::{header_crc, image_crc, Slot, SlotHeader, ERASED, RAM, SLOT_MAGIC};
+use crate::{ERASED, RAM, SLOT_COUNT, SLOT_MAGIC, Slot, SlotHeader, header_crc, image_crc};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -11,6 +11,8 @@ pub enum SlotError {
     BadImageCrc { stored: u32, computed: u32 },
     BadVectors { msp: u32, rv: u32 },
 }
+
+pub type Slots = [Result<SlotHeader, SlotError>; SLOT_COUNT];
 
 pub fn validate_header(slot: Slot, header: &SlotHeader) -> Result<SlotHeader, SlotError> {
     use SlotError::*;

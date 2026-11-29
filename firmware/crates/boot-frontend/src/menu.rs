@@ -1,9 +1,7 @@
 use crate::{input::MenuInput, menu::MenuState::Armed};
-use boot_core::{Duration, Instant, SLOT_COUNT, SlotError, SlotHeader};
+use boot_core::{Duration, Instant, Slots};
 
 use crate::indicator::Indicator;
-
-type Slots = [Result<SlotHeader, SlotError>; SLOT_COUNT];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
