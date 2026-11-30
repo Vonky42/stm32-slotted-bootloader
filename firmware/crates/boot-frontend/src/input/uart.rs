@@ -36,6 +36,8 @@ impl<R: embedded_hal_nb::serial::Read<u8>> MenuInput for UartInput<R> {
                 }
             };
 
+            debug!("[UART]: reading byte over UART: {}", &byte);
+
             let Some(frame) = self.reader.push(byte) else {
                 continue; // no complete frame yet
             };

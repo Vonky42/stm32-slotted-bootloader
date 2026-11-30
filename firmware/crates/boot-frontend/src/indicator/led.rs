@@ -1,4 +1,4 @@
-use crate::indicator::Indicator;
+use super::Indicator;
 use boot_core::{Duration, Instant, SlotError, SlotHeader};
 use embedded_hal::digital::OutputPin;
 
@@ -62,7 +62,7 @@ impl<P: OutputPin> Indicator for LedIndicator<P> {
         self.start(Pattern::Solid, now)
     }
 
-    // once UART is implemented
+    // once UART flasing/updating is implemented
     fn _show_updating(&mut self, now: Instant) {
         self.start(Pattern::Solid, now)
     }
@@ -92,4 +92,6 @@ impl<P: OutputPin> Indicator for LedIndicator<P> {
     }
 
     fn show_scan(&mut self, _slots: &boot_core::Slots) {}
+
+    fn flush(&mut self) {}
 }

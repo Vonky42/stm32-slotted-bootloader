@@ -10,12 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - UART as a Board struct field
+- UART is now added as both Indicator and MenuInput by default (configured in `main.rs`, LD2 led indicator is also default)
 
 #### Boot-core
 - UART protocol: frames of format `[tag][payload][crc]` encoded using COBS. `Command`s sent to bootloader, `Event`s received by host. Frame reader to construct from from bytes.
 
 #### Boot-frontend
 - UART MenuInput implementation
+- UART Indicator implementation
 
 ## [0.1.0] - 2026-11-27
 

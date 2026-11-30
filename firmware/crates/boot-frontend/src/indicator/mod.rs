@@ -1,6 +1,7 @@
 use boot_core::{Instant, SlotError, SlotHeader, Slots};
 
 pub mod led;
+pub mod uart;
 
 pub trait Indicator {
     fn show_selection(&mut self, slot: u8, info: &Result<SlotHeader, SlotError>, now: Instant);
@@ -9,6 +10,7 @@ pub trait Indicator {
     fn show_error(&mut self, now: Instant);
     fn tick(&mut self, now: Instant);
     fn show_scan(&mut self, _slots: &Slots);
+    fn flush(&mut self);
 }
 
 impl<A: Indicator, B: Indicator> Indicator for (A, B) {
@@ -35,5 +37,9 @@ impl<A: Indicator, B: Indicator> Indicator for (A, B) {
     fn show_scan(&mut self, slots: &Slots) {
         self.0.show_scan(slots);
         self.1.show_scan(slots);
+    }
+    fn flush(&mut self) {
+        self.0.flush();
+        self.1.flush();
     }
 }

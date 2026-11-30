@@ -7,11 +7,12 @@ mod board;
 
 use crate::board::Board;
 use boot_backend::{default_slot, jump_to_slot, scan_slots};
-use boot_core::Duration;
-use boot_frontend::{Action, BootMenu, LedIndicator, SingleButton};
+use boot_core::{Duration, FrameReader};
+use boot_frontend::{
+    Action, BootMenu, Indicator, LedIndicator, SingleButton, indicator::uart::UartIndicator,
+    input::uart::UartInput,
+};
 use cortex_m_rt::entry;
-use embedded_hal_nb::serial::Write;
-use nb::block;
 
 // Debug logging
 #[cfg(feature = "defmt")]
@@ -31,13 +32,6 @@ fn main() -> ! {
     // Initialized peripherals
     let mut board = Board::init();
 
-    // DEBUG
-    let _ = block!(board.uart.write(b'P'));
-    let _ = block!(board.uart.write(b'O'));
-    let _ = block!(board.uart.write(b'A'));
-    let _ = block!(board.uart.write(b'R'));
-    let _ = block!(board.uart.write(b'D'));
-
     // Scan the flash slots
     let slots = scan_slots();
 
@@ -49,20 +43,30 @@ fn main() -> ! {
     }
 
     let now = boot_backend::clock::now();
+    let (tx, rx) = board.uart.split();
+    let reader = FrameReader::new();
 
-    // Menu Indicator
-    let mut led = LedIndicator::new(board.ld2, now);
+    // Menu Indicator(s)
+    let mut indicator = (LedIndicator::new(board.ld2, now), UartIndicator::new(tx));
 
-    // Input
-    let mut input = SingleButton::new(board.button, now);
+    // Input(s)
+    let mut input = (
+        SingleButton::new(board.button, now),
+        UartInput::new(rx, reader),
+    );
 
     // Start the bootloader menu
     let Action::Boot(slot_to_boot) = BootMenu::run(
         slots,
         &mut input,
-        &mut led,
-        MENU_TIMEOUT,
+        &mut indicator,
+        // MENU_TIMEOUT,
+        None, // DEBUG UART TESTING
         boot_backend::clock::now,
     );
+    indicator.flush();
+
+    // TODO: de-init uart peripherals
+
     jump_to_slot(slot_to_boot);
 }
