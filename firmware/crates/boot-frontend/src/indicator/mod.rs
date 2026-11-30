@@ -1,4 +1,6 @@
-use boot_core::{Instant, SlotError, SlotHeader};
+use boot_core::{Instant, SlotError, SlotHeader, Slots};
+
+pub mod led;
 
 pub trait Indicator {
     fn show_selection(&mut self, slot: u8, info: &Result<SlotHeader, SlotError>, now: Instant);
@@ -6,6 +8,32 @@ pub trait Indicator {
     fn _show_updating(&mut self, now: Instant); // once UART is implemented
     fn show_error(&mut self, now: Instant);
     fn tick(&mut self, now: Instant);
+    fn show_scan(&mut self, _slots: &Slots);
 }
 
-pub mod led;
+impl<A: Indicator, B: Indicator> Indicator for (A, B) {
+    fn show_selection(&mut self, slot: u8, info: &Result<SlotHeader, SlotError>, now: Instant) {
+        self.0.show_selection(slot, info, now);
+        self.1.show_selection(slot, info, now);
+    }
+    fn show_boot_pending(&mut self, now: Instant) {
+        self.0.show_boot_pending(now);
+        self.1.show_boot_pending(now);
+    }
+    fn _show_updating(&mut self, now: Instant) {
+        self.0._show_updating(now);
+        self.1._show_updating(now);
+    }
+    fn show_error(&mut self, now: Instant) {
+        self.0.show_error(now);
+        self.1.show_error(now);
+    }
+    fn tick(&mut self, now: Instant) {
+        self.0.tick(now);
+        self.1.tick(now);
+    }
+    fn show_scan(&mut self, slots: &Slots) {
+        self.0.show_scan(slots);
+        self.1.show_scan(slots);
+    }
+}

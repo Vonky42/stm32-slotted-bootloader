@@ -90,4 +90,6 @@ impl<P: OutputPin> Indicator for LedIndicator<P> {
         };
         self.set(on);
     }
+
+    fn show_scan(&mut self, _slots: &boot_core::Slots) {}
 }

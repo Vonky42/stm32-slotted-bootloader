@@ -88,6 +88,10 @@ impl BootMenu {
                 self.select_next();
                 None
             }
+            (MenuState::Selecting(_), MenuCommand::List) => {
+                indicator.show_scan(&self.slots);
+                return None;
+            }
             // TODO: add List
             _ => {
                 return None;
