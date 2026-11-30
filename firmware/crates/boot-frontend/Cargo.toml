@@ -10,3 +10,4 @@ defmt           = ["dep:defmt", "boot-core/defmt"]
 boot-core       = { workspace = true }
 embedded-hal    = { workspace = true }
 defmt           = { workspace = true, optional = true }
+embedded-hal-nb = "1" # TODO: workspace?

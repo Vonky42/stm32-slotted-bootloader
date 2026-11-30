@@ -1,5 +1,5 @@
 use crate::{input::MenuInput, menu::MenuState::Armed};
-use boot_core::{Duration, Instant, Slots};
+use boot_core::{Command, Duration, Instant, Slots};
 
 use crate::indicator::Indicator;
 
@@ -22,6 +22,7 @@ pub enum MenuCommand {
     Next,
     Arm,
     Boot,
+    List,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,6 +88,7 @@ impl BootMenu {
                 self.select_next();
                 None
             }
+            // TODO: add List
             _ => {
                 return None;
             }
@@ -160,6 +162,14 @@ impl BootMenu {
         match self.state {
             MenuState::Selecting(s) | MenuState::Armed(s) => Some(s),
             MenuState::NoValidSlot => None,
+        }
+    }
+}
+
+impl From<Command> for MenuCommand {
+    fn from(cmd: Command) -> Self {
+        match cmd {
+            Command::List => MenuCommand::List,
         }
     }
 }

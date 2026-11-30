@@ -65,6 +65,7 @@ dependencies = [
  "boot-core",
  "defmt",
  "embedded-hal 1.0.0",
+ "embedded-hal-nb",
 ]
 
 [[package]]

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- UART as a Board struct field
+
+#### Boot-core
+- UART protocol: frames of format `[tag][payload][crc]` encoded using COBS. `Command`s sent to bootloader, `Event`s received by host. Frame reader to construct from from bytes.
+
+#### Boot-frontend
+- UART MenuInput implementation
+
 ## [0.1.0] - 2026-11-27
 
 ### Added

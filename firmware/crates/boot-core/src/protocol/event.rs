@@ -1,4 +1,4 @@
-use crate::{HEADER_SIZE, SLOT_COUNT, SlotError, SlotHeader, Slots};
+use crate::{HEADER_SIZE, SlotError, SlotHeader, Slots};
 
 use super::{MessageError, encode_frame, tag};
 
