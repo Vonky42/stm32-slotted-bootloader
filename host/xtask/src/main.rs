@@ -13,6 +13,8 @@ use cmd::{
     scan::scan_slots,
 };
 
+use crate::cmd::boot::boot;
+
 fn main() -> Result<()> {
     let cli = Cli::parse().cmd;
     match cli {
@@ -22,5 +24,10 @@ fn main() -> Result<()> {
         },
         Cmd::Erase { slot } => erase_slot(&slot),
         Cmd::Scan { under_reset, via } => scan_slots(via, under_reset),
+        Cmd::Boot { slot } => match slot {
+            Some(s) => boot(s.index as usize),
+            None => Ok(()), // TODO: boot the selected slot
+        },
+        Cmd::Select { slot: _slot } => todo!(), // TODO
     }
 }

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### TODO
+
+- Fix inconsistency between u8 and usize for slot number across code base
+
 ### Added
 
 - UART as a Board struct field

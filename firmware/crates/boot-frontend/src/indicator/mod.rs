@@ -5,7 +5,7 @@ pub mod uart;
 
 pub trait Indicator {
     fn show_selection(&mut self, slot: u8, info: &Result<SlotHeader, SlotError>, now: Instant);
-    fn show_boot_pending(&mut self, now: Instant);
+    fn show_boot_pending(&mut self, slot: usize, now: Instant);
     fn _show_updating(&mut self, now: Instant); // once UART is implemented
     fn show_error(&mut self, now: Instant);
     fn tick(&mut self, now: Instant);
@@ -18,9 +18,9 @@ impl<A: Indicator, B: Indicator> Indicator for (A, B) {
         self.0.show_selection(slot, info, now);
         self.1.show_selection(slot, info, now);
     }
-    fn show_boot_pending(&mut self, now: Instant) {
-        self.0.show_boot_pending(now);
-        self.1.show_boot_pending(now);
+    fn show_boot_pending(&mut self, slot: usize, now: Instant) {
+        self.0.show_boot_pending(slot, now);
+        self.1.show_boot_pending(slot, now);
     }
     fn _show_updating(&mut self, now: Instant) {
         self.0._show_updating(now);

@@ -1,4 +1,4 @@
-use crate::{input::MenuInput, menu::MenuState::Armed};
+use crate::input::MenuInput;
 use boot_core::{Command, Duration, Instant, Slots};
 
 use crate::indicator::Indicator;
@@ -24,6 +24,8 @@ pub enum MenuCommand {
     Arm,
     Boot,
     List,
+    BootSlot(usize),
+    SelectSlot(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,7 +66,7 @@ impl BootMenu {
             MenuState::Selecting(index) => {
                 indicator.show_selection(index as u8, &self.slots[index], now)
             }
-            MenuState::Armed(_) => indicator.show_boot_pending(now),
+            MenuState::Armed(slot) => indicator.show_boot_pending(slot, now),
             MenuState::NoValidSlot => indicator.show_error(now),
         }
     }
@@ -77,10 +79,28 @@ impl BootMenu {
         now: Instant,
     ) -> Option<Action> {
         self.last_activity = now;
+
+        // Host/UART commands: same meaning in every state
+        match cmd {
+            MenuCommand::List => {
+                indicator.show_scan(&self.slots);
+                return None;
+            }
+            MenuCommand::BootSlot(slot) => {
+                indicator.show_boot_pending(slot, now);
+                return Some(Action::Boot(slot));
+            }
+            MenuCommand::SelectSlot(slot) => {
+                self.state = MenuState::Selecting(slot);
+            }
+            _ => {}
+        }
+
+        // Button commands: depend on current state
         let action = match (self.state, cmd) {
             (MenuState::NoValidSlot, _) => None,
             (MenuState::Selecting(s), MenuCommand::Arm) => {
-                self.state = Armed(s);
+                self.state = MenuState::Armed(s);
                 debug!("boot pending on slot {}...", s);
                 None
             }
@@ -88,10 +108,6 @@ impl BootMenu {
             (MenuState::Selecting(_), MenuCommand::Next) => {
                 self.select_next();
                 None
-            }
-            (MenuState::Selecting(_), MenuCommand::List) => {
-                indicator.show_scan(&self.slots);
-                return None;
             }
             // TODO: add List
             _ => {
@@ -175,6 +191,8 @@ impl From<Command> for MenuCommand {
     fn from(cmd: Command) -> Self {
         match cmd {
             Command::List => MenuCommand::List,
+            Command::Boot(slot) => MenuCommand::BootSlot(slot as usize),
+            Command::Select(slot) => MenuCommand::SelectSlot(slot as usize),
         }
     }
 }

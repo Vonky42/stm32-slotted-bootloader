@@ -5,7 +5,7 @@ use serialport::{SerialPort, SerialPortType};
 use std::time::{Duration, Instant};
 
 const BAUD_RATE: u32 = 115_200;
-const READ_TIMEOUT: Duration = Duration::from_millis(50); // 50 ms, NOTE this is not boot-core Duration! 
+const ANSWER_TIMEOUT: Duration = Duration::from_millis(50); // 50 ms, NOTE this is not boot-core Duration! 
 const RESEND_INTERVAL: Duration = Duration::from_millis(500); // 500 ms, NOTE this is not boot-core Duration! 
 /// ST-LINK USB vendor ID
 const ST_VID: u16 = 0x0483;
@@ -20,6 +20,12 @@ pub enum Error {
 
     #[error("no answer from the bootloader within {0:?}")]
     Timeout(Duration),
+
+    #[error("slot {0} does not exist")]
+    NoSuchSlot(usize),
+
+    #[error("bootloader is booting slot {0} instead (button pressed?)")]
+    BootedOther(u8),
 }
 
 pub struct Client {
@@ -29,10 +35,19 @@ pub struct Client {
 
 impl Client {
     /// Open a UART connection at `path` and set up a Client
-    pub fn open(path: &str) -> Result<Self, Error> {
-        let port = serialport::new(path, BAUD_RATE)
-            .timeout(READ_TIMEOUT)
-            .open()?;
+    pub fn open(path: Option<&str>) -> Result<Self, Error> {
+        let port = match path {
+            Some(p) => serialport::new(p, BAUD_RATE)
+                .timeout(ANSWER_TIMEOUT)
+                .open()?,
+            None => {
+                let p = find_port()?.unwrap();
+                serialport::new(p, BAUD_RATE)
+                    .timeout(ANSWER_TIMEOUT)
+                    .open()?
+            }
+        };
+
         port.clear(serialport::ClearBuffer::Input)?;
         Ok(Self {
             port: BufReader::new(port),
@@ -92,20 +107,39 @@ impl Client {
     }
 
     /// Requests a view of the slot table
-    pub fn scan(&mut self, wait: Duration) -> Result<Slots, Error> {
-        let deadline = Instant::now() + wait;
+    pub fn scan(&mut self) -> Result<Slots, Error> {
+        let deadline = Instant::now() + ANSWER_TIMEOUT;
         loop {
             self.send(Command::List)?;
             let resend_at = (Instant::now() + RESEND_INTERVAL).min(deadline);
             let slots = self.wait_for(resend_at, |event| match event {
                 Event::Slots(slots) => Some(slots),
+                _ => None,
             })?;
             if let Some(slots) = slots {
                 return Ok(slots);
             }
             if Instant::now() >= deadline {
-                return Err(Error::Timeout(wait));
+                return Err(Error::Timeout(ANSWER_TIMEOUT));
             }
+        }
+    }
+
+    pub fn boot(&mut self, slot: usize) -> Result<u8, Error> {
+        let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
+        self.send(Command::Boot(n))?;
+
+        let deadline = Instant::now() + ANSWER_TIMEOUT;
+        let resend_at = (Instant::now() + RESEND_INTERVAL).min(deadline);
+        let answer = self.wait_for(resend_at, |event| match event {
+            Event::BootPending(m) => Some(m),
+            _ => None,
+        })?;
+
+        match answer {
+            Some(m) if m == n => Ok(m),
+            Some(m) => Err(Error::BootedOther(m)),
+            None => Err(Error::Timeout(ANSWER_TIMEOUT)),
         }
     }
 

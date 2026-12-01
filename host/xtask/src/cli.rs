@@ -30,6 +30,16 @@ pub enum Cmd {
         #[arg(long, value_enum, default_value_t = Transport::Uart)]
         via: Transport,
     },
+    /// Make the bootloader boot
+    Boot {
+        #[arg(long, value_parser = parse_slot)]
+        slot: Option<Slot>,
+    },
+    /// Select a slot in the bootloader's menu
+    Select {
+        #[arg(long, value_parser = parse_slot)]
+        slot: Slot,
+    },
 }
 
 #[derive(Subcommand)]

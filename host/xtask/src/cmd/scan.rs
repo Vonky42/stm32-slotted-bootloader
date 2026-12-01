@@ -2,7 +2,6 @@ use crate::cli::Transport;
 use crate::print::print_slots;
 use crate::probe;
 use anyhow::{Context, Result};
-use std::time::Duration;
 
 pub fn scan_slots(via: Transport, under_reset: bool) -> Result<()> {
     match via {
@@ -12,13 +11,10 @@ pub fn scan_slots(via: Transport, under_reset: bool) -> Result<()> {
             Ok(())
         }
         Transport::Uart => {
-            // Note: automatically picks the first available ST-LINK port
-            let port = host_uart::find_port()?
-                .context("no ST-LINK serial port found. Is the board connected?")?;
             let mut client =
-                host_uart::Client::open(&port).with_context(|| format!("opening {port}"))?;
+                host_uart::Client::open(None).with_context(|| format!("opening uart port"))?;
 
-            let slots = client.scan(Duration::from_millis(1000)).context(
+            let slots = client.scan().context(
                 "no answer from the bootloader. make sure it is in the menu (hold B1 at reset)",
             )?;
             print_slots(&slots);

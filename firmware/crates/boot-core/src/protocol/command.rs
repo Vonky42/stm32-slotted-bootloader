@@ -5,6 +5,8 @@ use super::{MessageError, encode_frame, tag};
 pub enum Command {
     /// List the slots (scan slots)
     List,
+    Boot(u8),
+    Select(u8),
     // TODO
 }
 
@@ -14,6 +16,8 @@ impl Command {
         // will probably need a buffer here
         let (tag, payload): (u8, &[u8]) = match self {
             Command::List => (tag::LIST, &[]),
+            Command::Boot(slot) => (tag::BOOT, &[*slot]),
+            Command::Select(slot) => (tag::SELECT, &[*slot]),
         };
         encode_frame(tag, payload, dst)
     }
@@ -27,6 +31,10 @@ impl Command {
                 }
                 Ok(Command::List)
             }
+            tag::BOOT => match payload {
+                &[slot] => Ok(Command::Boot(slot)),
+                _ => Err(MessageError::BadLength),
+            },
             other => Err(MessageError::UnknownTag(other)),
         }
     }

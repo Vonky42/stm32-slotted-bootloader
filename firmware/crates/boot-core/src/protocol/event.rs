@@ -18,6 +18,8 @@ mod status {
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Event {
     Slots(Slots),
+    BootPending(u8),
+    Selected(u8),
 }
 
 const SLOT_PAYLOAD_MAX: usize = HEADER_SIZE as usize + 1;
@@ -28,6 +30,14 @@ impl Event {
         let mut buf = [0u8; SLOT_PAYLOAD_MAX];
         let (opcode, len) = match self {
             Event::Slots(slots) => (tag::SLOTS, encode_slots(slots, &mut buf)),
+            Event::BootPending(slot) => {
+                buf[0] = *slot;
+                (tag::BOOT_PENDING, 1)
+            }
+            Event::Selected(slot) => {
+                buf[0] = *slot;
+                (tag::SELECTED, 1)
+            }
         };
         encode_frame(opcode, &buf[..len], dst)
     }
@@ -35,8 +45,17 @@ impl Event {
     pub fn decode(tag: u8, payload: &[u8]) -> Result<Self, MessageError> {
         match tag {
             tag::SLOTS => decode_slots(payload).map(Event::Slots),
+            tag::BOOT_PENDING => Ok(Event::BootPending(single_byte(payload)?)),
+            tag::SELECTED => Ok(Event::Selected(single_byte(payload)?)),
             other => Err(MessageError::UnknownTag(other)),
         }
+    }
+}
+
+fn single_byte(payload: &[u8]) -> Result<u8, MessageError> {
+    match payload {
+        [b] => Ok(*b),
+        _ => Err(MessageError::BadLength),
     }
 }
 
