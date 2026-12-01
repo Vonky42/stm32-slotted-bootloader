@@ -1,13 +1,13 @@
 use crate::cli::Transport;
 use crate::print::print_slots;
+use crate::probe;
 use anyhow::{Context, Result};
-use host_probe;
 use std::time::Duration;
 
 pub fn scan_slots(via: Transport, under_reset: bool) -> Result<()> {
     match via {
         Transport::Probe => {
-            let slots = host_probe::scan_slots(under_reset)?;
+            let slots = probe::scan_slots(under_reset)?;
             print_slots(&slots);
             Ok(())
         }

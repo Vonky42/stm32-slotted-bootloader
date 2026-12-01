@@ -1,5 +1,6 @@
 use crate::cargo;
 use crate::cli::*;
+use crate::probe;
 use anyhow::{Context, Result, bail};
 use boot_core::{BOOTLOADER_NAME, HEADER_SIZE, patch};
 
@@ -7,10 +8,10 @@ use boot_core::{BOOTLOADER_NAME, HEADER_SIZE, patch};
 pub fn flash_bootloader(build_args: &BuildArgs, log: bool) -> Result<()> {
     let elf = cargo::build(BOOTLOADER_NAME, build_args, &[])?;
     if log {
-        host_probe::run_elf(&elf)
+        probe::run_elf(&elf)
     } else {
-        host_probe::download_elf(&elf)?;
-        host_probe::reset()
+        probe::download_elf(&elf)?;
+        probe::reset()
     }
 }
 
@@ -41,8 +42,8 @@ pub fn flash_app(application: &FlashApp) -> Result<()> {
 
     match application.via {
         Transport::Probe => {
-            host_probe::download_bin(&bin_path, application.slot.region.base)?;
-            host_probe::reset()
+            probe::download_bin(&bin_path, application.slot.region.base)?;
+            probe::reset()
             // TODO: once persistent config is implemented make it so the bootloader menu is entered after this reset
             // TODO: or allow --no-reset which might be unsafe but a user problem to execute it
         }

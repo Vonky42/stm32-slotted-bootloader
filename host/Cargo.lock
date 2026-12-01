@@ -526,16 +526,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "host-probe"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "boot-core",
- "host-core",
- "probe-rs",
-]
-
-[[package]]
 name = "host-uart"
 version = "0.1.0"
 dependencies = [
@@ -1551,8 +1541,8 @@ dependencies = [
  "boot-core",
  "clap",
  "host-core",
- "host-probe",
  "host-uart",
+ "probe-rs",
 ]
 
 [[package]]

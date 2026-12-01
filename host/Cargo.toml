@@ -1,6 +1,6 @@
 [workspace]
 resolver        = "2"
-members         = ["crates/host-uart", "crates/host-core","xtask", "crates/host-probe"]
+members         = ["crates/host-uart", "crates/host-core","xtask"]
 
 [workspace.package]
 version         = "0.1.0"
@@ -10,3 +10,5 @@ edition         = "2024"
 boot-core       = { path = "../firmware/crates/boot-core" }
 host-core       = { path = "crates/host-core" }
 anyhow          = "1.0.104"
+thiserror       = "2"
+object          = "0.41.0"

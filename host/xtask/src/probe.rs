@@ -1,10 +1,7 @@
 use anyhow::{Context, Result};
-use boot_core::CHIP;
-use boot_core::{SLOTS, Slot, SlotError, SlotHeader, Slots, validate_header, validate_image};
-use core::mem::size_of;
+use boot_core::{CHIP, SLOTS, Slot, SlotError, SlotHeader, Slots, validate_header, validate_image};
 use host_core::run;
-use probe_rs::{Core, MemoryInterface};
-use probe_rs::{Permissions, Session, SessionConfig, probe::list::Lister};
+use probe_rs::{Core, MemoryInterface, Permissions, Session, SessionConfig, probe::list::Lister};
 use std::path::Path;
 use std::process::Command;
 

@@ -8,5 +8,5 @@ clap        = { version = "=4.6.8", features = ["derive"] }
 boot-core   = { workspace = true }
 host-core   = { workspace = true }
 host-uart   = { path = "../crates/host-uart" }
-host-probe  = { path = "../crates/host-probe" }
 anyhow      = { workspace = true }
+probe-rs    = "0.32.0"

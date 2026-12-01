@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - UART is now added as both Indicator and MenuInput by default (configured in `main.rs`, LD2 led indicator is also default)
 - `xtask` 
 - `host-uart`: host-sided uart communication crate/lib
-- `host-core` and `host-probe` crates/libs with `xtask` code moved into them
+- `host-core` for back-end-ish functionality of `xtask` code moved into it 
 - `xtask` commands now work over UART
 
 #### Boot-core
@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Refactored `/host` into `xtask`, `host-core`, `host-probe`, and `host-uart`
+- Refactored `/host` into `xtask`, `host-core`, and `host-uart`
 
 ## [0.1.0] - 2026-11-27
 

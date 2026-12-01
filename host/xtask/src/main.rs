@@ -2,6 +2,7 @@ mod cargo;
 mod cli;
 mod cmd;
 mod print;
+mod probe;
 
 use anyhow::Result;
 use clap::Parser;

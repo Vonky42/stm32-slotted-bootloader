@@ -1,4 +1,5 @@
 use crate::cargo;
+use crate::probe;
 use anyhow::Result;
 use boot_core::Slot;
 
@@ -19,6 +20,6 @@ pub fn erase_slot(slot: &Slot) -> Result<()> {
         slot.region.length / 1024
     );
 
-    host_probe::download_bin(&bin_path, slot.region.base)?;
-    host_probe::reset()
+    probe::download_bin(&bin_path, slot.region.base)?;
+    probe::reset()
 }
