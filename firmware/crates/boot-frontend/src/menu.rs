@@ -1,5 +1,5 @@
 use crate::input::MenuInput;
-use boot_core::{Command, Duration, Instant, Slots};
+use boot_core::{Command, CommandError, Duration, Instant, Slots};
 
 use crate::indicator::Indicator;
 
@@ -76,7 +76,9 @@ impl BootMenu {
             MenuState::Selecting(index) => {
                 indicator.show_selection(index as u8, &self.slots[index], now)
             }
-            MenuState::Armed(slot) => indicator.show_boot_pending(slot, now),
+            MenuState::Armed(slot) => {
+                indicator.show_boot_pending(slot, &self.slots[slot].ok().unwrap(), now)
+            }
             MenuState::NoValidSlot => indicator.show_error(now),
         }
     }
@@ -98,10 +100,24 @@ impl BootMenu {
                     indicator.show_scan(&self.slots);
                     None
                 }
-                MenuCommand::BootSlot(slot) => {
-                    indicator.show_boot_pending(slot, now);
-                    Some(Action::Boot(slot))
-                }
+                // Boot slot or return InvalidSlot CommandError
+                MenuCommand::BootSlot(slot) => match self.slots.get(slot) {
+                    Some(Ok(slot)) => {
+                        let index = slot.slot_number as usize;
+                        indicator.show_boot_pending(index, slot, now);
+                        Some(Action::Boot(index))
+                    }
+                    Some(Err(slot_error)) => {
+                        indicator
+                            .report_error(&CommandError::InvalidSlot(slot as u8, *slot_error), now);
+                        None
+                    }
+                    None => {
+                        unreachable!(
+                            "this slot doesn't exist, but also should not be able to be selected by design?!"
+                        )
+                    }
+                },
                 // Select slot or return InvalidSlot CommandError
                 MenuCommand::SelectSlot(slot) => match self.slots.get(slot) {
                     Some(Ok(_)) => {
@@ -111,10 +127,8 @@ impl BootMenu {
                     }
 
                     Some(Err(slot_error)) => {
-                        indicator.report_error(
-                            &boot_core::CommandError::InvalidSlot(slot as u8, *slot_error),
-                            now,
-                        );
+                        indicator
+                            .report_error(&CommandError::InvalidSlot(slot as u8, *slot_error), now);
                         None
                     }
                     None => {
@@ -128,18 +142,26 @@ impl BootMenu {
         } else {
             // Depend on current state
             match (self.state, cmd) {
+                (MenuState::NoValidSlot, MenuCommand::Boot) => {
+                    indicator.report_error(&CommandError::NoValidSlot, now);
+                    None
+                }
                 (MenuState::NoValidSlot, _) => None,
                 (MenuState::Selecting(s), MenuCommand::Arm) => {
-                    self.state = MenuState::Armed(s);
                     debug!("boot pending on slot {}...", s);
+                    self.state = MenuState::Armed(s);
                     None
+                }
+                // This is from direct boot, it does not wait for a Boot after the Arm
+                (MenuState::Selecting(s), MenuCommand::Boot) => {
+                    self.state = MenuState::Armed(s);
+                    Some(Action::Boot(s))
                 }
                 (MenuState::Armed(s), MenuCommand::Boot) => Some(Action::Boot(s)),
                 (MenuState::Selecting(_), MenuCommand::Next) => {
                     self.select_next();
                     None
                 }
-                // TODO: add List
                 _ => None,
             }
         };
@@ -220,8 +242,9 @@ impl From<Command> for MenuCommand {
     fn from(cmd: Command) -> Self {
         match cmd {
             Command::List => MenuCommand::List,
-            Command::Boot(slot) => MenuCommand::BootSlot(slot as usize),
+            Command::BootSlot(slot) => MenuCommand::BootSlot(slot as usize),
             Command::Select(slot) => MenuCommand::SelectSlot(slot as usize),
+            Command::Boot => MenuCommand::Boot,
         }
     }
 }

@@ -23,12 +23,12 @@ impl<W: embedded_hal_nb::serial::Write<u8>> UartIndicator<W> {
 }
 
 impl<W: embedded_hal_nb::serial::Write<u8>> Indicator for UartIndicator<W> {
-    // TODO: encode slot information
+    // TODO: MAKE info: &SlotHeader
     fn show_selection(&mut self, _slot: u8, info: &Result<SlotHeader, SlotError>, _now: Instant) {
         self.send(Event::Selected(*info));
     }
-    fn show_boot_pending(&mut self, slot: usize, _now: Instant) {
-        self.send(Event::BootPending(slot as u8));
+    fn show_boot_pending(&mut self, _slot: usize, info: &SlotHeader, _now: Instant) {
+        self.send(Event::BootPending(*info));
     }
     fn _show_updating(&mut self, _now: Instant) {}
     fn show_error(&mut self, _now: Instant) {}

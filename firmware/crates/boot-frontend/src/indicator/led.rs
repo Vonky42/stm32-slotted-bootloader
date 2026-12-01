@@ -58,7 +58,7 @@ impl<P: OutputPin> Indicator for LedIndicator<P> {
         self.start(Pattern::Blinks(slot + 1), now);
     }
 
-    fn show_boot_pending(&mut self, _slot: usize, now: Instant) {
+    fn show_boot_pending(&mut self, _slot: usize, _info: &SlotHeader, now: Instant) {
         self.start(Pattern::Solid, now)
     }
 

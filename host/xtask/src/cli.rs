@@ -32,12 +32,12 @@ pub enum Cmd {
     },
     /// Make the bootloader boot
     Boot {
-        #[arg(long, value_parser = parse_slot)]
+        #[arg(value_parser = parse_slot)]
         slot: Option<Slot>,
     },
     /// Select a slot in the bootloader's menu
     Select {
-        #[arg(long, value_parser = parse_slot)]
+        #[arg(value_parser = parse_slot)]
         slot: Slot,
     },
 }

@@ -138,20 +138,28 @@ impl Client {
         }
     }
 
-    pub fn boot(&mut self, slot: usize) -> Result<u8, Error> {
-        let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
-        self.send(Command::Boot(n))?;
+    pub fn boot_slot(&mut self, slot: Option<usize>) -> Result<SlotHeader, Error> {
+        match slot {
+            Some(slot) => {
+                let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
+                self.send(Command::BootSlot(n))?;
+            }
+            None => {
+                self.send(Command::Boot)?;
+            }
+        }
 
         let deadline = Instant::now() + ANSWER_TIMEOUT;
-        let resend_at = (Instant::now() + RESEND_INTERVAL).min(deadline);
-        let answer = self.wait_for(resend_at, |event| match event {
-            Event::BootPending(m) => Some(m),
+        let answer = self.wait_for(deadline, |event| match event {
+            Event::BootPending(h) => Some(Ok(h)),
+            Event::Error(err) => Some(Err(err)),
             _ => None,
         })?;
 
         match answer {
-            Some(m) if m == n => Ok(m),
-            Some(m) => Err(Error::BootedOther(m)),
+            Some(Ok(h)) if slot.is_none_or(|slot| h.slot_number == slot as u8) => Ok(h),
+            Some(Ok(h)) => Err(Error::BootedOther(h.slot_number)),
+            Some(Err(err)) => Err(Rejected(err)),
             None => Err(Error::Timeout(ANSWER_TIMEOUT)),
         }
     }

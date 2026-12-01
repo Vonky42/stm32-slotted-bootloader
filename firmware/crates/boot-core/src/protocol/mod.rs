@@ -24,6 +24,7 @@ mod tag {
 
 mod err {
     pub const INVALID_SLOT: u8 = 0x01;
+    pub const NO_VALID_SLOT: u8 = 0x02;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

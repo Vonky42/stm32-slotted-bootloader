@@ -24,10 +24,7 @@ fn main() -> Result<()> {
         },
         Cmd::Erase { slot } => erase_slot(&slot),
         Cmd::Scan { under_reset, via } => scan_slots(via, under_reset),
-        Cmd::Boot { slot } => match slot {
-            Some(s) => boot(s.index as usize),
-            None => Ok(()), // TODO: boot the selected slot
-        },
+        Cmd::Boot { slot } => boot(slot),
         Cmd::Select { slot } => select_slot(slot.index as usize),
     }
 }
