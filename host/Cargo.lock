@@ -178,15 +178,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "boot-uart"
-version = "0.1.0"
-dependencies = [
- "boot-core",
- "serialport",
- "thiserror",
-]
-
-[[package]]
 name = "bs58"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -523,6 +514,34 @@ dependencies = [
  "nix 0.30.1",
  "pkg-config",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "host-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "boot-core",
+ "object 0.41.0",
+]
+
+[[package]]
+name = "host-probe"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "boot-core",
+ "host-core",
+ "probe-rs",
+]
+
+[[package]]
+name = "host-uart"
+version = "0.1.0"
+dependencies = [
+ "boot-core",
+ "serialport",
+ "thiserror",
 ]
 
 [[package]]
@@ -1530,10 +1549,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "boot-core",
- "boot-uart",
  "clap",
- "object 0.41.0",
- "probe-rs",
+ "host-core",
+ "host-probe",
+ "host-uart",
 ]
 
 [[package]]

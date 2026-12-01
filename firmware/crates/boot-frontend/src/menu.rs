@@ -18,6 +18,7 @@ pub struct BootMenu {
     last_activity: Instant,
 }
 
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum MenuCommand {
     Next,
     Arm,

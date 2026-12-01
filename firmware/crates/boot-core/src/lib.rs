@@ -10,6 +10,9 @@ mod protocol;
 mod time;
 mod validate;
 
+pub const CHIP: &str = "STM32F411RETx";
+pub const BOOTLOADER_NAME: &str = "stm32-slotted-bootloader";
+
 pub use crc::*;
 pub use header::*;
 pub use layout::*;

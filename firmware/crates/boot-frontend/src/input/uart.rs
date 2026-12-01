@@ -36,8 +36,6 @@ impl<R: embedded_hal_nb::serial::Read<u8>> MenuInput for UartInput<R> {
                 }
             };
 
-            debug!("[UART]: reading byte over UART: {}", &byte);
-
             let Some(frame) = self.reader.push(byte) else {
                 continue; // no complete frame yet
             };
@@ -47,7 +45,10 @@ impl<R: embedded_hal_nb::serial::Read<u8>> MenuInput for UartInput<R> {
                 continue; // corrupt frame
             };
             match Command::decode(tag, payload) {
-                Ok(cmd) => return Some(cmd.into()),
+                Ok(cmd) => {
+                    debug!("[UART]: serving command: {}", MenuCommand::from(cmd));
+                    return Some(cmd.into());
+                }
                 Err(err) => {
                     debug!("UART: bad command {}", err);
                 }

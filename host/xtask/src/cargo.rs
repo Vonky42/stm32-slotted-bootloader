@@ -1,4 +1,5 @@
-use anyhow::{Context, Result, bail};
+use anyhow::Result;
+use host_core::run;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -43,16 +44,4 @@ pub fn build(package: &str, args: &BuildArgs, env: &[(&str, String)]) -> Result<
         .join(TARGET)
         .join(args.profile_dir())
         .join(package))
-}
-
-/// Run the command
-pub fn run(cmd: &mut Command) -> Result<()> {
-    let status = cmd
-        .status()
-        .with_context(|| format!("faile to run {:?} (is it installed?)", cmd.get_program()))?;
-    if !status.success() {
-        bail!("{:?} failed with {status}", cmd.get_program());
-    }
-
-    Ok(())
 }

@@ -1,0 +1,11 @@
+[package]
+name        = "host-probe"
+version     = { workspace = true }
+edition     = { workspace = true }
+
+[dependencies]
+boot-core   = { workspace = true }
+host-core   = { workspace = true }
+anyhow      = { workspace = true }
+probe-rs    = "0.32.0"
+

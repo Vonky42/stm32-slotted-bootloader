@@ -1,6 +1,6 @@
 [workspace]
 resolver        = "2"
-members         = ["crates/boot-uart","xtask"]
+members         = ["crates/host-uart", "crates/host-core","xtask", "crates/host-probe"]
 
 [workspace.package]
 version         = "0.1.0"
@@ -8,3 +8,5 @@ edition         = "2024"
 
 [workspace.dependencies]
 boot-core       = { path = "../firmware/crates/boot-core" }
+host-core       = { path = "crates/host-core" }
+anyhow          = "1.0.104"

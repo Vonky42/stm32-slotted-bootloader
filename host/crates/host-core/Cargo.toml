@@ -1,0 +1,10 @@
+[package]
+name = "host-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+boot-core   = { workspace = true }
+anyhow      = { workspace = true }
+object      = "0.41.0"
+

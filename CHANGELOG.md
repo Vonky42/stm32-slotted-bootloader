@@ -11,7 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - UART as a Board struct field
 - UART is now added as both Indicator and MenuInput by default (configured in `main.rs`, LD2 led indicator is also default)
-- `boot-uart`: host-sided uart communication crate/lib
+- `xtask` 
+- `host-uart`: host-sided uart communication crate/lib
+- `host-core` and `host-probe` crates/libs with `xtask` code moved into them
+- `xtask` commands now work over UART
 
 #### Boot-core
 - UART protocol: frames of format `[tag][payload][crc]` encoded using COBS. `Command`s sent to bootloader, `Event`s received by host. Frame reader to construct from from bytes.
@@ -19,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Boot-frontend
 - UART MenuInput implementation
 - UART Indicator implementation
+
+### Changed
+
+- Refactored `/host` into `xtask`, `host-core`, `host-probe`, and `host-uart`
 
 ## [0.1.0] - 2026-11-27
 

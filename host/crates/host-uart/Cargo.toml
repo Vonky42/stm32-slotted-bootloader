@@ -1,5 +1,5 @@
 [package]
-name            = "boot-uart"
+name            = "host-uart"
 version         = { workspace = true }
 edition         = { workspace = true }
 
