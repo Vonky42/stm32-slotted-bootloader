@@ -22,7 +22,8 @@ const BOOTLOADER_LENGTH: u32 = 32 * K; // Sectors 0 and 1
 const RAM_ORIGIN: u32 = 0x20000000;
 const RAM_LENGTH: u32 = 128 * K;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Region {
     pub base: u32,
     pub length: u32,
@@ -50,7 +51,8 @@ impl Region {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Slot {
     pub index: u8,
     pub region: Region,

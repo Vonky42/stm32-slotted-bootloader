@@ -1,5 +1,5 @@
 use super::Indicator;
-use boot_core::{Event, Instant, MAX_FRAME, SlotError, SlotHeader};
+use boot_core::{CommandError, Event, Instant, MAX_FRAME, SlotError, SlotHeader, Slots};
 use embedded_hal_nb::nb;
 
 pub struct UartIndicator<W> {
@@ -24,19 +24,22 @@ impl<W: embedded_hal_nb::serial::Write<u8>> UartIndicator<W> {
 
 impl<W: embedded_hal_nb::serial::Write<u8>> Indicator for UartIndicator<W> {
     // TODO: encode slot information
-    fn show_selection(&mut self, slot: u8, _info: &Result<SlotHeader, SlotError>, _now: Instant) {
-        self.send(Event::Selected(slot));
+    fn show_selection(&mut self, _slot: u8, info: &Result<SlotHeader, SlotError>, _now: Instant) {
+        self.send(Event::Selected(*info));
     }
     fn show_boot_pending(&mut self, slot: usize, _now: Instant) {
-        self.send(Event::Selected(slot as u8));
+        self.send(Event::BootPending(slot as u8));
     }
     fn _show_updating(&mut self, _now: Instant) {}
     fn show_error(&mut self, _now: Instant) {}
     fn tick(&mut self, _now: Instant) {}
-    fn show_scan(&mut self, slots: &boot_core::Slots) {
+    fn show_scan(&mut self, slots: &Slots) {
         self.send(Event::Slots(*slots))
     }
     fn flush(&mut self) {
         let _ = nb::block!(self.tx.flush());
+    }
+    fn report_error(&mut self, error: &CommandError, _now: Instant) {
+        self.send(Event::Error(*error));
     }
 }

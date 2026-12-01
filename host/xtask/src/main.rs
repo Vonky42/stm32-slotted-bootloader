@@ -13,7 +13,7 @@ use cmd::{
     scan::scan_slots,
 };
 
-use crate::cmd::boot::boot;
+use crate::cmd::{boot::boot, select::select_slot};
 
 fn main() -> Result<()> {
     let cli = Cli::parse().cmd;
@@ -28,6 +28,6 @@ fn main() -> Result<()> {
             Some(s) => boot(s.index as usize),
             None => Ok(()), // TODO: boot the selected slot
         },
-        Cmd::Select { slot: _slot } => todo!(), // TODO
+        Cmd::Select { slot } => select_slot(slot.index as usize),
     }
 }

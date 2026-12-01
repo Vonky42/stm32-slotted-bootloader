@@ -28,6 +28,16 @@ pub enum MenuCommand {
     SelectSlot(usize),
 }
 
+impl MenuCommand {
+    // Command has the same meaning regardless of menu state
+    fn is_stateless(&self) -> bool {
+        match self {
+            MenuCommand::List | MenuCommand::SelectSlot(_) | MenuCommand::BootSlot(_) => true,
+            MenuCommand::Next | MenuCommand::Arm | MenuCommand::Boot => false,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Action {
@@ -79,39 +89,58 @@ impl BootMenu {
         now: Instant,
     ) -> Option<Action> {
         self.last_activity = now;
+        debug!("[BootMenu/handle]: hadling {}", cmd);
 
-        // Host/UART commands: same meaning in every state
-        match cmd {
-            MenuCommand::List => {
-                indicator.show_scan(&self.slots);
-                return None;
-            }
-            MenuCommand::BootSlot(slot) => {
-                indicator.show_boot_pending(slot, now);
-                return Some(Action::Boot(slot));
-            }
-            MenuCommand::SelectSlot(slot) => {
-                self.state = MenuState::Selecting(slot);
-            }
-            _ => {}
-        }
+        let action = if cmd.is_stateless() {
+            // Same meaning in every state
+            match cmd {
+                MenuCommand::List => {
+                    indicator.show_scan(&self.slots);
+                    None
+                }
+                MenuCommand::BootSlot(slot) => {
+                    indicator.show_boot_pending(slot, now);
+                    Some(Action::Boot(slot))
+                }
+                // Select slot or return InvalidSlot CommandError
+                MenuCommand::SelectSlot(slot) => match self.slots.get(slot) {
+                    Some(Ok(_)) => {
+                        debug!("slot selected now: {}", slot);
+                        self.state = MenuState::Selecting(slot);
+                        None
+                    }
 
-        // Button commands: depend on current state
-        let action = match (self.state, cmd) {
-            (MenuState::NoValidSlot, _) => None,
-            (MenuState::Selecting(s), MenuCommand::Arm) => {
-                self.state = MenuState::Armed(s);
-                debug!("boot pending on slot {}...", s);
-                None
+                    Some(Err(slot_error)) => {
+                        indicator.report_error(
+                            &boot_core::CommandError::InvalidSlot(slot as u8, *slot_error),
+                            now,
+                        );
+                        None
+                    }
+                    None => {
+                        unreachable!(
+                            "this slot doesn't exist, but also should not be able to be selected by design?!"
+                        )
+                    }
+                },
+                _ => None,
             }
-            (MenuState::Armed(s), MenuCommand::Boot) => Some(Action::Boot(s)),
-            (MenuState::Selecting(_), MenuCommand::Next) => {
-                self.select_next();
-                None
-            }
-            // TODO: add List
-            _ => {
-                return None;
+        } else {
+            // Depend on current state
+            match (self.state, cmd) {
+                (MenuState::NoValidSlot, _) => None,
+                (MenuState::Selecting(s), MenuCommand::Arm) => {
+                    self.state = MenuState::Armed(s);
+                    debug!("boot pending on slot {}...", s);
+                    None
+                }
+                (MenuState::Armed(s), MenuCommand::Boot) => Some(Action::Boot(s)),
+                (MenuState::Selecting(_), MenuCommand::Next) => {
+                    self.select_next();
+                    None
+                }
+                // TODO: add List
+                _ => None,
             }
         };
 

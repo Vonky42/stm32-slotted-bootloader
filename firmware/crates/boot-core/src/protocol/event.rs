@@ -1,4 +1,4 @@
-use crate::{HEADER_SIZE, SlotError, SlotHeader, Slots};
+use crate::{CommandError::InvalidSlot, HEADER_SIZE, SlotError, SlotHeader, Slots, protocol::err};
 
 use super::{MessageError, encode_frame, tag};
 
@@ -19,7 +19,14 @@ mod status {
 pub enum Event {
     Slots(Slots),
     BootPending(u8),
-    Selected(u8),
+    Selected(Result<SlotHeader, SlotError>),
+    Error(CommandError),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum CommandError {
+    InvalidSlot(u8, SlotError),
 }
 
 const SLOT_PAYLOAD_MAX: usize = HEADER_SIZE as usize + 1;
@@ -35,21 +42,57 @@ impl Event {
                 (tag::BOOT_PENDING, 1)
             }
             Event::Selected(slot) => {
-                buf[0] = *slot;
-                (tag::SELECTED, 1)
+                let n = encode_slot(slot, &mut buf);
+                (tag::SELECTED, n)
             }
+
+            // Command errors
+            Event::Error(error) => match error {
+                InvalidSlot(index, slot_error) => {
+                    buf[0] = err::INVALID_SLOT;
+                    buf[1] = *index;
+                    let n = encode_slot(&Err(*slot_error), &mut buf[2..]);
+                    (tag::COMMAND_ERROR, 2 + n)
+                }
+            },
         };
         encode_frame(opcode, &buf[..len], dst)
     }
 
     pub fn decode(tag: u8, payload: &[u8]) -> Result<Self, MessageError> {
         match tag {
+            tag::COMMAND_ERROR => decode_command_error(payload).map(Event::Error),
             tag::SLOTS => decode_slots(payload).map(Event::Slots),
             tag::BOOT_PENDING => Ok(Event::BootPending(single_byte(payload)?)),
-            tag::SELECTED => Ok(Event::Selected(single_byte(payload)?)),
+            tag::SELECTED => {
+                let mut rest = payload;
+                let slot = decode_slot(&mut rest)?;
+                if !rest.is_empty() {
+                    return Err(MessageError::BadLength);
+                }
+                Ok(Event::Selected(slot))
+            }
             other => Err(MessageError::UnknownTag(other)),
         }
     }
+}
+
+fn decode_command_error(payload: &[u8]) -> Result<CommandError, MessageError> {
+    let mut rest = payload;
+    let [err_code, slot] = *take::<2>(&mut rest)?;
+
+    let error = match err_code {
+        err::INVALID_SLOT => match decode_slot(&mut rest)? {
+            Err(slot_error) => CommandError::InvalidSlot(slot, slot_error),
+            Ok(_) => return Err(MessageError::BadStatus(status::OK)),
+        },
+        other => return Err(MessageError::BadStatus(other)),
+    };
+
+    if !rest.is_empty() {
+        return Err(MessageError::BadLength);
+    }
+    Ok(error)
 }
 
 fn single_byte(payload: &[u8]) -> Result<u8, MessageError> {

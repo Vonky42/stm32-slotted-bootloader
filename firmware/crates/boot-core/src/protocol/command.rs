@@ -35,6 +35,10 @@ impl Command {
                 &[slot] => Ok(Command::Boot(slot)),
                 _ => Err(MessageError::BadLength),
             },
+            tag::SELECT => match payload {
+                &[slot] => Ok(Command::Select(slot)),
+                _ => Err(MessageError::BadLength),
+            },
             other => Err(MessageError::UnknownTag(other)),
         }
     }

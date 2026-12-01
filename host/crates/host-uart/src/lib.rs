@@ -1,8 +1,13 @@
 use std::io::{self, BufReader, Read};
 
-use boot_core::{Command, Event, FrameReader, MAX_FRAME, Slots, decode_frame};
+use boot_core::{
+    Command, CommandError, Event, FrameReader, MAX_FRAME, MessageError, SlotHeader, Slots,
+    decode_frame,
+};
 use serialport::{SerialPort, SerialPortType};
 use std::time::{Duration, Instant};
+
+use crate::Error::Rejected;
 
 const BAUD_RATE: u32 = 115_200;
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(50); // 50 ms, NOTE this is not boot-core Duration! 
@@ -26,6 +31,12 @@ pub enum Error {
 
     #[error("bootloader is booting slot {0} instead (button pressed?)")]
     BootedOther(u8),
+
+    #[error("bootloader rejected the command: {0:?}")]
+    Rejected(CommandError),
+
+    #[error("bootloader sent an event that host doesn't understand (tag 0x{tag:02x}): {error:?}")]
+    Protocol { tag: u8, error: MessageError },
 }
 
 pub struct Client {
@@ -83,12 +94,14 @@ impl Client {
             let Some(frame) = self.reader.push(byte[0]) else {
                 continue;
             };
+            // Discard error: can be noise
             let Ok((tag, payload)) = decode_frame(frame, &mut frame_buf) else {
                 continue;
             };
-            if let Ok(event) = Event::decode(tag, payload) {
-                return Ok(Some(event));
-            }
+            // Escalate this error: useful debugging information
+            let event =
+                Event::decode(tag, payload).map_err(|error| Error::Protocol { tag: tag, error })?;
+            return Ok(Some(event));
         }
     }
 
@@ -139,6 +152,28 @@ impl Client {
         match answer {
             Some(m) if m == n => Ok(m),
             Some(m) => Err(Error::BootedOther(m)),
+            None => Err(Error::Timeout(ANSWER_TIMEOUT)),
+        }
+    }
+
+    pub fn select_slot(&mut self, slot: usize) -> Result<SlotHeader, Error> {
+        let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
+        self.send(Command::Select(n))?;
+
+        let deadline = Instant::now() + ANSWER_TIMEOUT;
+        let answer = self.wait_for(deadline, |event| match event {
+            Event::Selected(m) => Some(Ok(m)),
+            Event::Error(err) => Some(Err(err)),
+            _ => None,
+        })?;
+
+        match answer {
+            Some(Ok(Ok(header))) => Ok(header),
+            Some(Err(err)) => Err(Rejected(err)),
+            // TODO: can this be reworked: double SlotError in the dataflow
+            Some(Ok(Err(_))) => {
+                unreachable!("selected slot returned a valid Event but contained SlotError!?")
+            }
             None => Err(Error::Timeout(ANSWER_TIMEOUT)),
         }
     }

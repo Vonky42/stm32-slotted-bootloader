@@ -94,4 +94,6 @@ impl<P: OutputPin> Indicator for LedIndicator<P> {
     fn show_scan(&mut self, _slots: &boot_core::Slots) {}
 
     fn flush(&mut self) {}
+
+    fn report_error(&mut self, _error: &boot_core::CommandError, _now: Instant) {}
 }

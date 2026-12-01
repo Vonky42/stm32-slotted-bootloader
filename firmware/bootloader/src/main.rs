@@ -36,11 +36,12 @@ fn main() -> ! {
     let slots = scan_slots();
 
     // Holding the user button and the reset button enters the boot menu
-    if !board.button_pressed() {
-        if let Some(slot) = default_slot(&slots) {
-            jump_to_slot(slot);
-        }
-    }
+    // if !board.button_pressed() {
+    //     if let Some(slot) = default_slot(&slots) {
+    //         jump_to_slot(slot);
+    //     }
+    // }
+    // DEBUG
 
     let now = boot_backend::clock::now();
     let (tx, rx) = board.uart.split();

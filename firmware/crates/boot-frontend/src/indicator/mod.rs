@@ -1,4 +1,4 @@
-use boot_core::{Instant, SlotError, SlotHeader, Slots};
+use boot_core::{CommandError, Instant, SlotError, SlotHeader, Slots};
 
 pub mod led;
 pub mod uart;
@@ -11,6 +11,7 @@ pub trait Indicator {
     fn tick(&mut self, now: Instant);
     fn show_scan(&mut self, _slots: &Slots);
     fn flush(&mut self);
+    fn report_error(&mut self, error: &CommandError, now: Instant);
 }
 
 impl<A: Indicator, B: Indicator> Indicator for (A, B) {
@@ -41,5 +42,9 @@ impl<A: Indicator, B: Indicator> Indicator for (A, B) {
     fn flush(&mut self) {
         self.0.flush();
         self.1.flush();
+    }
+    fn report_error(&mut self, error: &CommandError, now: Instant) {
+        self.0.report_error(error, now);
+        self.1.report_error(error, now);
     }
 }

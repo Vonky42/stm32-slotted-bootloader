@@ -5,7 +5,7 @@ mod frame;
 mod reader;
 
 pub use command::Command;
-pub use event::Event;
+pub use event::{CommandError, Event};
 pub use frame::{FrameError, MAX_FRAME, MAX_PAYLOAD, decode_frame, encode_frame};
 pub use reader::FrameReader;
 
@@ -19,6 +19,11 @@ mod tag {
     pub const SLOTS: u8 = 0x81;
     pub const BOOT_PENDING: u8 = 0x82;
     pub const SELECTED: u8 = 0x83;
+    pub const COMMAND_ERROR: u8 = 0x84;
+}
+
+mod err {
+    pub const INVALID_SLOT: u8 = 0x01;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
