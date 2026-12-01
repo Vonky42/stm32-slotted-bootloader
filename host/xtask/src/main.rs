@@ -9,9 +9,9 @@ use object::{
     Endianness, elf,
     read::elf::{ElfFile32, ProgramHeader},
 };
-use std::path::Path;
+use std::{path::Path, time::Duration};
 
-use crate::scan::scan_slots;
+use crate::scan::{print_slots, scan_slots};
 
 const CHIP: &str = "STM32F411RETx";
 const BOOTLOADER: &str = "stm32-slotted-bootloader";
@@ -40,6 +40,10 @@ enum Cmd {
         /// Scan the application slots under reset if the device is sleeping
         #[arg(long)]
         under_reset: bool,
+
+        /// Whether to perform the scane via probe-rs or UART (Default: UART)
+        #[arg(long, value_enum, default_value_t = Transport::Uart)]
+        via: Transport,
     },
 }
 
@@ -116,7 +120,26 @@ fn main() -> Result<()> {
             FlashTarget::App(application) => flash_app(application),
         },
         Cmd::Erase { slot } => erase_slot(&slot),
-        Cmd::Scan { under_reset } => scan_slots(under_reset),
+        Cmd::Scan { under_reset, via } => {
+            match via {
+                Transport::Probe => {
+                    let slots = scan_slots(under_reset)?;
+                    print_slots(&slots);
+                    Ok(())
+                }
+                Transport::Uart => {
+                    // Note: automatically picks the first available ST-LINK port
+                    let port = boot_uart::find_port()?
+                        .context("no ST-LINK serial port found. Is the board connected?")?;
+                    let mut client = boot_uart::Client::open(&port)
+                        .with_context(|| format!("opening {port}"))?;
+
+                    let slots = client.scan(Duration::from_millis(1000)).context("no answer from the bootloader. make sure it is in the menu (hold B1 at reset)")?;
+                    print_slots(&slots);
+                    Ok(())
+                }
+            }
+        }
     }
 }
 

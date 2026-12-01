@@ -1,0 +1,124 @@
+use std::io::{self, BufReader, Read};
+
+use boot_core::{Command, Event, FrameReader, MAX_FRAME, Slots, decode_frame};
+use serialport::{SerialPort, SerialPortType};
+use std::time::{Duration, Instant};
+
+const BAUD_RATE: u32 = 115_200;
+const READ_TIMEOUT: Duration = Duration::from_millis(50); // 50 ms, NOTE this is not boot-core Duration! 
+const RESEND_INTERVAL: Duration = Duration::from_millis(500); // 500 ms, NOTE this is not boot-core Duration! 
+/// ST-LINK USB vendor ID
+const ST_VID: u16 = 0x0483;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("serial port: {0}")]
+    Port(#[from] serialport::Error),
+
+    #[error("serial I/O: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("no answer from the bootloader within {0:?}")]
+    Timeout(Duration),
+}
+
+pub struct Client {
+    port: BufReader<Box<dyn SerialPort>>,
+    reader: FrameReader,
+}
+
+impl Client {
+    /// Open a UART connection at `path` and set up a Client
+    pub fn open(path: &str) -> Result<Self, Error> {
+        let port = serialport::new(path, BAUD_RATE)
+            .timeout(READ_TIMEOUT)
+            .open()?;
+        port.clear(serialport::ClearBuffer::Input)?;
+        Ok(Self {
+            port: BufReader::new(port),
+            reader: FrameReader::new(),
+        })
+    }
+
+    /// Send a Command via the UART port
+    pub fn send(&mut self, cmd: Command) -> Result<(), Error> {
+        let mut buf = [0u8; 1 + MAX_FRAME]; // first byte is packet delimiter 0x00
+        let n = cmd.encode(&mut buf[1..]);
+        let port = self.port.get_mut();
+        port.write_all(&buf[..1 + n])?;
+        port.flush()?;
+        Ok(())
+    }
+
+    /// Get the next Event from the UART port
+    fn get_next_event(&mut self, deadline: Instant) -> Result<Option<Event>, Error> {
+        let mut frame_buf = [0u8; MAX_FRAME];
+        let mut byte = [0u8; 1];
+        loop {
+            if Instant::now() >= deadline {
+                return Ok(None);
+            }
+            match self.port.read(&mut byte) {
+                Ok(1) => {}
+                Ok(_) => continue,
+                Err(err) if err.kind() == io::ErrorKind::TimedOut => continue,
+                Err(err) => return Err(err.into()),
+            }
+
+            let Some(frame) = self.reader.push(byte[0]) else {
+                continue;
+            };
+            let Ok((tag, payload)) = decode_frame(frame, &mut frame_buf) else {
+                continue;
+            };
+            if let Ok(event) = Event::decode(tag, payload) {
+                return Ok(Some(event));
+            }
+        }
+    }
+
+    /// Reads events until `pick` accepts one or `deadline` passes
+    fn wait_for<T>(
+        &mut self,
+        deadline: Instant,
+        mut pick: impl FnMut(Event) -> Option<T>,
+    ) -> Result<Option<T>, Error> {
+        while let Some(event) = self.get_next_event(deadline)? {
+            if let Some(value) = pick(event) {
+                return Ok(Some(value));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Requests a view of the slot table
+    pub fn scan(&mut self, wait: Duration) -> Result<Slots, Error> {
+        let deadline = Instant::now() + wait;
+        loop {
+            self.send(Command::List)?;
+            let resend_at = (Instant::now() + RESEND_INTERVAL).min(deadline);
+            let slots = self.wait_for(resend_at, |event| match event {
+                Event::Slots(slots) => Some(slots),
+            })?;
+            if let Some(slots) = slots {
+                return Ok(slots);
+            }
+            if Instant::now() >= deadline {
+                return Err(Error::Timeout(wait));
+            }
+        }
+    }
+
+    // TODO: more actions
+    // TODO: split into module files?
+}
+
+/// Finds the USB UART ST-LINK port path
+pub fn find_port() -> Result<Option<String>, Error> {
+    Ok(serialport::available_ports()?
+        .into_iter()
+        .find_map(|port| match port.port_type {
+            SerialPortType::UsbPort(usb) if usb.vid == ST_VID => Some(port.port_name),
+            _ => None,
+        }))
+}

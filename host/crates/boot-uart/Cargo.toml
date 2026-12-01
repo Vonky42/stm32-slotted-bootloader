@@ -1,0 +1,9 @@
+[package]
+name            = "boot-uart"
+version         = { workspace = true }
+edition         = { workspace = true }
+
+[dependencies]
+boot-core       = { workspace = true }
+serialport      = "4.10.1"
+thiserror       = "2"

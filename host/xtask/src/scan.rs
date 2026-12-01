@@ -1,6 +1,8 @@
 use crate::probe;
 use anyhow::Result;
-use boot_core::{HEADER_SIZE, SLOTS, Slot, SlotError, SlotHeader, validate_header, validate_image};
+use boot_core::{
+    HEADER_SIZE, SLOTS, Slot, SlotError, SlotHeader, Slots, validate_header, validate_image,
+};
 use core::mem::size_of;
 use probe_rs::{Core, MemoryInterface};
 
@@ -20,7 +22,7 @@ impl From<probe_rs::Error> for ScanError {
 }
 
 /// Scan the bootloaders flash slots using probe-rs
-pub fn scan_slots(under_reset: bool) -> Result<()> {
+pub fn scan_slots(under_reset: bool) -> Result<Slots> {
     let mut session = if under_reset {
         probe::attach_under_reset()?
     } else {
@@ -29,9 +31,22 @@ pub fn scan_slots(under_reset: bool) -> Result<()> {
 
     let mut core = session.core(0)?;
 
+    // Scan slots into entries array
+    let mut slots: Slots = core::array::from_fn(|_| Err(SlotError::Empty));
+    for (entry, slot) in slots.iter_mut().zip(SLOTS) {
+        *entry = match scan_slot(&mut core, slot) {
+            Ok(header) => Ok(header),
+            Err(ScanError::Slot(e)) => Err(e),
+            Err(ScanError::Probe(e)) => return Err(e.into()),
+        }
+    }
+    Ok(slots)
+}
+
+pub fn print_slots(slots: &Slots) {
     println!();
-    for slot in SLOTS {
-        match scan_slot(&mut core, slot) {
+    for (slot, entry) in SLOTS.iter().zip(slots) {
+        match entry {
             Ok(header) => {
                 let (major, minor, patch) = header.version_parts();
                 let size = header.image_size + HEADER_SIZE;
@@ -49,12 +64,9 @@ pub fn scan_slots(under_reset: bool) -> Result<()> {
                     permille % 10
                 );
             }
-            Err(ScanError::Slot(e)) => println!("slot {}: {e:?}", slot.index),
-            Err(ScanError::Probe(e)) => return Err(e.into()),
+            Err(e) => println!("slot {}: {e:?}", slot.index),
         }
     }
-
-    Ok(())
 }
 
 /// Scan a single flash sector `slot` using a probe-rs session core

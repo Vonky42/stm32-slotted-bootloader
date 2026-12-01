@@ -1,3 +1,10 @@
 [workspace]
-resolver = "2"
-members = ["xtask"]
+resolver        = "2"
+members         = ["crates/boot-uart","xtask"]
+
+[workspace.package]
+version         = "0.1.0"
+edition         = "2024"
+
+[workspace.dependencies]
+boot-core       = { path = "../firmware/crates/boot-core" }
