@@ -11,5 +11,6 @@ pub mod run;
 pub use indicator::{Indicator, led::LedIndicator};
 pub use input::{MenuInput, single_button::SingleButton};
 pub use menu::{Action, BootMenu, MenuCommand};
+pub use run::run;
 
 use boot_core::Instant;

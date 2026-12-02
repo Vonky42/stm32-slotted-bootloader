@@ -10,7 +10,7 @@ use boot_backend::{default_slot, jump_to_slot, scan_slots};
 use boot_core::{Duration, FrameReader};
 use boot_logic::{
     Action, BootMenu, Indicator, LedIndicator, SingleButton, indicator::uart::UartIndicator,
-    input::uart::UartInput,
+    input::uart::UartInput, run,
 };
 use cortex_m_rt::entry;
 
@@ -25,7 +25,8 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
 }
 
 /// How long the bootmenu allows inactivity before booting into the default slot / selected slot (TODO)
-pub const MENU_TIMEOUT: Option<Duration> = Some(Duration::from_millis(30_000)); // 30 seconds
+// pub const MENU_TIMEOUT: Option<Duration> = Some(Duration::from_millis(30_000)); // 30 seconds
+pub const MENU_TIMEOUT: Option<Duration> = None; // DEBUG
 
 #[entry]
 fn main() -> ! {
@@ -33,7 +34,7 @@ fn main() -> ! {
     let mut board = Board::init();
 
     // Scan the flash slots
-    let slots = scan_slots();
+    let mut slots = scan_slots();
 
     // Holding the user button and the reset button enters the boot menu
     // if !board.button_pressed() {
@@ -56,24 +57,10 @@ fn main() -> ! {
         UartInput::new(rx, reader),
     );
 
-    // Start the bootloader menu
-    match BootMenu::run(
-        slots,
-        &mut input,
-        &mut indicator,
-        // MENU_TIMEOUT,
-        None, // DEBUG UART TESTING
-        boot_backend::clock::now,
-    ) {
-        Action::Boot(slot_to_boot) => {
-            indicator.flush();
-            // TODO: de-init uart peripherals
-            jump_to_slot(slot_to_boot);
-        }
-        // TODO: DEBUG
-        Action::Flash(_) => {
-            indicator.1.send(boot_core::Event::Erased(1));
-            loop {}
-        }
-    }
+    // Start the main bootloader logic & menu
+    let slot = boot_logic::run(slots, &mut input, &mut indicator, MENU_TIMEOUT, || {
+        boot_backend::clock::now()
+    });
+    // TODO: de-init uart peripherals
+    jump_to_slot(slot);
 }
