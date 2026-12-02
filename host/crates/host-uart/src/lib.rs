@@ -176,12 +176,8 @@ impl Client {
         })?;
 
         match answer {
-            Some(Ok(Ok(header))) => Ok(header),
+            Some(Ok(header)) => Ok(header),
             Some(Err(err)) => Err(Rejected(err)),
-            // TODO: can this be reworked: double SlotError in the dataflow
-            Some(Ok(Err(_))) => {
-                unreachable!("selected slot returned a valid Event but contained SlotError!?")
-            }
             None => Err(Error::Timeout(ANSWER_TIMEOUT)),
         }
     }

@@ -1,5 +1,5 @@
 use super::Indicator;
-use boot_core::{Duration, Instant, SlotError, SlotHeader};
+use boot_core::{Duration, Instant, SlotHeader};
 use embedded_hal::digital::OutputPin;
 
 const ON: Duration = Duration::from_millis(150);
@@ -54,7 +54,7 @@ impl<P: OutputPin> LedIndicator<P> {
 }
 
 impl<P: OutputPin> Indicator for LedIndicator<P> {
-    fn show_selection(&mut self, slot: u8, _info: &Result<SlotHeader, SlotError>, now: Instant) {
+    fn show_selection(&mut self, slot: u8, _info: &SlotHeader, now: Instant) {
         self.start(Pattern::Blinks(slot + 1), now);
     }
 

@@ -23,7 +23,7 @@ mod status {
 pub enum Event {
     Slots(Slots),
     BootPending(SlotHeader),
-    Selected(Result<SlotHeader, SlotError>),
+    Selected(SlotHeader),
     Error(CommandError),
 }
 
@@ -47,8 +47,8 @@ impl Event {
                 (tag::BOOT_PENDING, HEADER_LEN)
             }
             Event::Selected(slot) => {
-                let n = encode_slot(slot, &mut buf);
-                (tag::SELECTED, n)
+                buf[..HEADER_LEN].copy_from_slice(&slot.as_bytes());
+                (tag::SELECTED, HEADER_LEN)
             }
 
             // Command errors
@@ -78,12 +78,9 @@ impl Event {
                 Ok(Event::BootPending(SlotHeader::from_bytes(bytes)))
             }
             tag::SELECTED => {
-                let mut rest = payload;
-                let slot = decode_slot(&mut rest)?;
-                if !rest.is_empty() {
-                    return Err(MessageError::BadLength);
-                }
-                Ok(Event::Selected(slot))
+                let bytes: &[u8; HEADER_LEN] =
+                    payload.try_into().map_err(|_| MessageError::BadLength)?;
+                Ok(Event::Selected(SlotHeader::from_bytes(bytes)))
             }
             other => Err(MessageError::UnknownTag(other)),
         }
