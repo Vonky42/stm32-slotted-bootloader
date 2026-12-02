@@ -10,7 +10,7 @@ edition         = "2024"
 [workspace.dependencies]
 boot-core       = { path = "crates/boot-core" }
 boot-backend    = { path = "crates/boot-backend" }
-boot-frontend   = { path = "crates/boot-frontend" }
+boot-logic   = { path = "crates/boot-logic" }
 
 defmt           = "1"
 cortex-m        = "0.7.10"

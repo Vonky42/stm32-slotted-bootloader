@@ -8,7 +8,7 @@ mod board;
 use crate::board::Board;
 use boot_backend::{default_slot, jump_to_slot, scan_slots};
 use boot_core::{Duration, FrameReader};
-use boot_frontend::{
+use boot_logic::{
     Action, BootMenu, Indicator, LedIndicator, SingleButton, indicator::uart::UartIndicator,
     input::uart::UartInput,
 };

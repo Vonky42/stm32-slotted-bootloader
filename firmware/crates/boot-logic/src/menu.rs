@@ -155,6 +155,7 @@ impl BootMenu {
                     }
                 },
                 MenuCommand::Erase(slot) => {
+                    // TODO: valid slot check
                     debug!("Erase command received on firmware!");
                     Some(Action::Flash(FlashOperation::Erase { slot }))
                 }
