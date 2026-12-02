@@ -8,7 +8,7 @@ use anyhow::Result;
 use clap::Parser;
 use cli::*;
 use cmd::{
-    erase::erase_slot,
+    erase::erase_slots,
     flash::{flash_app, flash_bootloader},
     scan::scan_slots,
 };
@@ -22,7 +22,7 @@ fn main() -> Result<()> {
             FlashTarget::Bootloader { build, log } => flash_bootloader(&build, *log),
             FlashTarget::App(application) => flash_app(application),
         },
-        Cmd::Erase { slot } => erase_slot(&slot),
+        Cmd::Erase { slots } => erase_slots(&slots),
         Cmd::Scan { under_reset, via } => scan_slots(via, under_reset),
         Cmd::Boot { slot } => boot(slot),
         Cmd::Select { slot } => select_slot(slot.index as usize),

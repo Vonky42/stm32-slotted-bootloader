@@ -1,5 +1,6 @@
 use boot_core::{SLOT_COUNT, Slot};
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use std::str::FromStr;
 
 #[derive(Parser)]
 #[command(name = "xtask")]
@@ -17,8 +18,8 @@ pub enum Cmd {
     },
     /// Erase an application slot
     Erase {
-        #[arg(long, value_parser = parse_slot)]
-        slot: Slot,
+        /// The slot(s) to erase (example: "1,4,3"). Use "all" to erase all slots at once
+        slots: SlotList,
     },
     /// Scan the application slots
     Scan {
@@ -40,6 +41,29 @@ pub enum Cmd {
         #[arg(value_parser = parse_slot)]
         slot: Slot,
     },
+}
+
+#[derive(Debug, Clone)]
+pub struct SlotList(pub Vec<Slot>);
+
+impl FromStr for SlotList {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let trimmed = s.trim();
+
+        if trimmed.eq_ignore_ascii_case("all") {
+            let all = (0..SLOT_COUNT).filter_map(Slot::from_index).collect();
+            return Ok(SlotList(all));
+        }
+
+        let slots = trimmed
+            .split(',')
+            .map(|slot| parse_slot(slot.trim()))
+            .collect::<Result<Vec<Slot>, _>>()?;
+
+        Ok(SlotList(slots))
+    }
 }
 
 #[derive(Subcommand)]

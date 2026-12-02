@@ -1,5 +1,6 @@
 use crate::cargo;
 use crate::cli::*;
+use crate::cmd::scan::scan_slots;
 use crate::probe;
 use anyhow::{Context, Result, bail};
 use boot_core::{BOOTLOADER_NAME, HEADER_SIZE, patch};
@@ -43,7 +44,7 @@ pub fn flash_app(application: &FlashApp) -> Result<()> {
     match application.via {
         Transport::Probe => {
             probe::download_bin(&bin_path, application.slot.region.base)?;
-            probe::reset()
+            probe::reset()?;
             // TODO: once persistent config is implemented make it so the bootloader menu is entered after this reset
             // TODO: or allow --no-reset which might be unsafe but a user problem to execute it
         }
@@ -51,4 +52,7 @@ pub fn flash_app(application: &FlashApp) -> Result<()> {
             bail!("UART flashing has not been implemented yet! Please use Probe-rs using ST-LINK")
         }
     }
+
+    println!("Bootloader now contains:");
+    scan_slots(Transport::Uart, false)
 }

@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `host-uart`: host-sided uart communication crate/lib
 - `host-core` for back-end-ish functionality of `xtask` code moved into it 
 - `xtask` commands now work over UART
+- `xtask erase` now accepts multiple slots
+- `xtask erase/flash` now show the bootloader's contents afterwards via `scan`
 
 #### Boot-core
 - UART protocol: frames of format `[tag][payload][crc]` encoded using COBS. `Command`s sent to bootloader, `Event`s received by host. Frame reader to construct from from bytes.

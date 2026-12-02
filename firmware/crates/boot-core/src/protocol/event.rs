@@ -112,12 +112,12 @@ fn decode_command_error(payload: &[u8]) -> Result<CommandError, MessageError> {
     Ok(error)
 }
 
-fn single_byte(payload: &[u8]) -> Result<u8, MessageError> {
-    match payload {
-        [b] => Ok(*b),
-        _ => Err(MessageError::BadLength),
-    }
-}
+// fn single_byte(payload: &[u8]) -> Result<u8, MessageError> {
+//     match payload {
+//         [b] => Ok(*b),
+//         _ => Err(MessageError::BadLength),
+//     }
+// }
 
 fn encode_slots(slots: &Slots, dst: &mut [u8]) -> usize {
     let mut n = 0;
