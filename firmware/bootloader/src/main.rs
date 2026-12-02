@@ -4,10 +4,11 @@
 #[macro_use]
 mod fmt;
 mod board;
+mod storage;
 
-use crate::board::Board;
-use boot_backend::{default_slot, jump_to_slot, scan_slots};
-use boot_core::{Duration, FrameReader};
+use crate::{board::Board, storage::FlashStorage};
+use boot_backend::jump_to_slot;
+use boot_core::{Duration, FrameReader, default_slot, scan_slots};
 use boot_logic::{
     Action, BootMenu, Indicator, LedIndicator, SingleButton, indicator::uart::UartIndicator,
     input::uart::UartInput, run,
@@ -33,8 +34,36 @@ fn main() -> ! {
     // Initialized peripherals
     let mut board = Board::init();
 
+    let storage = FlashStorage::new(board.flash);
+
     // Scan the flash slots
-    let mut slots = scan_slots();
+    let slots = scan_slots(&storage);
+
+    // DEBUG
+    use boot_core::{HEADER_SIZE, SLOTS};
+    for (index, r) in slots.iter().enumerate() {
+        let slot = SLOTS[index];
+        match &r {
+            Ok(header) => {
+                let (major, minor, patch) = header.version_parts();
+                let size = header.image_size + HEADER_SIZE;
+                let permille = (size * 1000) / slot.region.length;
+                debug!(
+                    "slot {}: valid '{=str}' v{}.{}.{} ({} B of {} B ({}.{} %))",
+                    index,
+                    header.name(),
+                    major,
+                    minor,
+                    patch,
+                    size,
+                    slot.region.length,
+                    permille / 10,
+                    permille % 10
+                );
+            }
+            Err(err) => debug!("slot {}: {}", index, err),
+        }
+    }
 
     // Holding the user button and the reset button enters the boot menu
     // if !board.button_pressed() {

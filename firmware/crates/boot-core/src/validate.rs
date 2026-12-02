@@ -1,4 +1,6 @@
-use crate::{ERASED, RAM, SLOT_COUNT, SLOT_MAGIC, Slot, SlotHeader, header_crc, image_crc};
+use crate::{
+    ERASED, RAM, Region, SLOT_COUNT, SLOT_MAGIC, Slot, SlotHeader, Storage, header_crc, image_crc,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -86,15 +88,26 @@ pub fn validate_image(
     Ok(*header)
 }
 
-pub fn validate(slot: Slot) -> Result<SlotHeader, SlotError> {
-    let header = unsafe { *SlotHeader::at(&slot) };
+pub fn validate(storage: &impl Storage, slot: Slot) -> Result<SlotHeader, SlotError> {
+    // Validate header
+    let header_bytes = storage
+        .read(slot.header_region())
+        .first_chunk()
+        .expect("header region is larger than SlotHeader");
+    let header = SlotHeader::from_bytes(header_bytes);
     validate_header(slot, &header)?;
-    let image = unsafe {
-        core::slice::from_raw_parts(
-            slot.application_region().base as *const u8,
-            header.image_size as usize,
-        )
-    };
+
+    // Validate image size (must fit)
+    let application = slot.application_region();
+    if header.image_size > application.length {
+        return Err(SlotError::BadSize(header.image_size));
+    }
+
+    // Validate image
+    let image = storage.read(Region {
+        base: application.base,
+        length: header.image_size,
+    });
     validate_image(slot, &header, image)?;
     Ok(header)
 }
