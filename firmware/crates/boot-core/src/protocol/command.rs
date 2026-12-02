@@ -5,10 +5,16 @@ use super::{MessageError, encode_frame, tag};
 pub enum Command {
     /// List the slots (scan slots)
     List,
+    /// Boot into the specified slot
     BootSlot(u8),
+    /// Select the specified slot
     Select(u8),
+    /// Boot into the currently selected slot
     Boot,
-    // TODO
+    /// Erase the specific flash slot
+    Erase(u8),
+    // /// Enter transfer mode to flash a slot
+    // Update { slot: u8, size: u32 },
 }
 
 impl Command {
@@ -20,6 +26,7 @@ impl Command {
             Command::BootSlot(slot) => (tag::BOOT, &[*slot]),
             Command::Select(slot) => (tag::SELECT, &[*slot]),
             Command::Boot => (tag::BOOT, &[]),
+            Command::Erase(slot) => (tag::ERASE, &[*slot]),
         };
         encode_frame(tag, payload, dst)
     }
@@ -40,6 +47,10 @@ impl Command {
             },
             tag::SELECT => match payload {
                 &[slot] => Ok(Command::Select(slot)),
+                _ => Err(MessageError::BadLength),
+            },
+            tag::ERASE => match payload {
+                &[slot] => Ok(Command::Erase(slot)),
                 _ => Err(MessageError::BadLength),
             },
             other => Err(MessageError::UnknownTag(other)),

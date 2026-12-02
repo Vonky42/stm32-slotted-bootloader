@@ -37,6 +37,9 @@ pub enum Error {
 
     #[error("bootloader sent an event that host doesn't understand (tag 0x{tag:02x}): {error:?}")]
     Protocol { tag: u8, error: MessageError },
+
+    #[error("bootloader erased slot {0} instead of {1}")]
+    ErasedOther(u8, u8),
 }
 
 pub struct Client {
@@ -177,6 +180,25 @@ impl Client {
 
         match answer {
             Some(Ok(header)) => Ok(header),
+            Some(Err(err)) => Err(Rejected(err)),
+            None => Err(Error::Timeout(ANSWER_TIMEOUT)),
+        }
+    }
+
+    pub fn erase_slot(&mut self, slot: usize) -> Result<u8, Error> {
+        let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
+        self.send(Command::Erase(n))?;
+
+        let deadline = Instant::now() + ANSWER_TIMEOUT;
+        let answer = self.wait_for(deadline, |event| match event {
+            Event::Erased(erased_slot) => Some(Ok(erased_slot)),
+            Event::Error(err) => Some(Err(err)),
+            _ => None,
+        })?;
+
+        match answer {
+            Some(Ok(erased_slot)) if erased_slot == n => Ok(erased_slot),
+            Some(Ok(erased_slot)) => Err(Error::ErasedOther(erased_slot, n)),
             Some(Err(err)) => Err(Rejected(err)),
             None => Err(Error::Timeout(ANSWER_TIMEOUT)),
         }

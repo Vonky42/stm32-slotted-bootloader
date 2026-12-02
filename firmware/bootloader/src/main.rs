@@ -57,17 +57,23 @@ fn main() -> ! {
     );
 
     // Start the bootloader menu
-    let Action::Boot(slot_to_boot) = BootMenu::run(
+    match BootMenu::run(
         slots,
         &mut input,
         &mut indicator,
         // MENU_TIMEOUT,
         None, // DEBUG UART TESTING
         boot_backend::clock::now,
-    );
-    indicator.flush();
-
-    // TODO: de-init uart peripherals
-
-    jump_to_slot(slot_to_boot);
+    ) {
+        Action::Boot(slot_to_boot) => {
+            indicator.flush();
+            // TODO: de-init uart peripherals
+            jump_to_slot(slot_to_boot);
+        }
+        // TODO: DEBUG
+        Action::Flash(_) => {
+            indicator.1.send(boot_core::Event::Erased(1));
+            loop {}
+        }
+    }
 }

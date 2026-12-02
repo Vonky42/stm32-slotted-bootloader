@@ -25,12 +25,14 @@ pub enum Event {
     BootPending(SlotHeader),
     Selected(SlotHeader),
     Error(CommandError),
+    /// Erased specified flash slot
+    Erased(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum CommandError {
-    InvalidSlot(u8, SlotError),
+    InvalidSlot(u8, SlotError), // TODO: make it name fields using { ... }
     NoValidSlot,
 }
 
@@ -64,6 +66,10 @@ impl Event {
                     (tag::COMMAND_ERROR, 1)
                 }
             },
+            Event::Erased(slot) => {
+                buf[0] = *slot;
+                (tag::ERASED, 1)
+            }
         };
         encode_frame(opcode, &buf[..len], dst)
     }
@@ -82,6 +88,10 @@ impl Event {
                     payload.try_into().map_err(|_| MessageError::BadLength)?;
                 Ok(Event::Selected(SlotHeader::from_bytes(bytes)))
             }
+            tag::ERASED => match single_byte(&payload) {
+                Ok(slot) => Ok(Event::Erased(slot)),
+                Err(e) => Err(e),
+            },
             other => Err(MessageError::UnknownTag(other)),
         }
     }
@@ -109,12 +119,12 @@ fn decode_command_error(payload: &[u8]) -> Result<CommandError, MessageError> {
     Ok(error)
 }
 
-// fn single_byte(payload: &[u8]) -> Result<u8, MessageError> {
-//     match payload {
-//         [b] => Ok(*b),
-//         _ => Err(MessageError::BadLength),
-//     }
-// }
+fn single_byte(payload: &[u8]) -> Result<u8, MessageError> {
+    match payload {
+        [b] => Ok(*b),
+        _ => Err(MessageError::BadLength),
+    }
+}
 
 fn encode_slots(slots: &Slots, dst: &mut [u8]) -> usize {
     let mut n = 0;

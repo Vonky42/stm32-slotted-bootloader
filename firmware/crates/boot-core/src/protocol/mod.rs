@@ -14,12 +14,17 @@ mod tag {
     pub const LIST: u8 = 0x01;
     pub const BOOT: u8 = 0x02;
     pub const SELECT: u8 = 0x03;
+    pub const ERASE: u8 = 0x04;
+    // pub const UPDATE: u8 = 0x05;
+    // pub const DATA: u8 = 0x06;
+    // pub const ABORT: u8 = 0x07;
 
     // Events
     pub const SLOTS: u8 = 0x81;
     pub const BOOT_PENDING: u8 = 0x82;
     pub const SELECTED: u8 = 0x83;
     pub const COMMAND_ERROR: u8 = 0x84;
+    pub const ERASED: u8 = 0x85;
 }
 
 mod err {

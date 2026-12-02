@@ -1,5 +1,8 @@
 use crate::input::MenuInput;
-use boot_core::{Command, CommandError, Duration, Instant, Slots};
+use boot_core::{
+    Command::{self, Erase},
+    CommandError, Duration, Instant, Slots,
+};
 
 use crate::indicator::Indicator;
 
@@ -26,13 +29,17 @@ pub enum MenuCommand {
     List,
     BootSlot(usize),
     SelectSlot(usize),
+    Erase(usize),
 }
 
 impl MenuCommand {
     // Command has the same meaning regardless of menu state
     fn is_stateless(&self) -> bool {
         match self {
-            MenuCommand::List | MenuCommand::SelectSlot(_) | MenuCommand::BootSlot(_) => true,
+            MenuCommand::List
+            | MenuCommand::SelectSlot(_)
+            | MenuCommand::BootSlot(_)
+            | MenuCommand::Erase(_) => true,
             MenuCommand::Next | MenuCommand::Arm | MenuCommand::Boot => false,
         }
     }
@@ -42,6 +49,14 @@ impl MenuCommand {
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Action {
     Boot(usize),
+    Flash(FlashOperation),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum FlashOperation {
+    Erase { slot: usize },
+    Flash { slot: usize, size: u32 },
 }
 
 impl BootMenu {
@@ -139,6 +154,10 @@ impl BootMenu {
                         )
                     }
                 },
+                MenuCommand::Erase(slot) => {
+                    debug!("Erase command received on firmware!");
+                    Some(Action::Flash(FlashOperation::Erase { slot }))
+                }
                 _ => None,
             }
         } else {
@@ -247,6 +266,7 @@ impl From<Command> for MenuCommand {
             Command::BootSlot(slot) => MenuCommand::BootSlot(slot as usize),
             Command::Select(slot) => MenuCommand::SelectSlot(slot as usize),
             Command::Boot => MenuCommand::Boot,
+            Command::Erase(slot) => MenuCommand::Erase(slot as usize),
         }
     }
 }
