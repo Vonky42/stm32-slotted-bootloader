@@ -1,11 +1,13 @@
 use crate::cargo;
 use crate::cli::{SlotList, Transport};
 use crate::cmd::scan::scan_slots;
+use crate::print::print_slots;
 use crate::probe;
 use anyhow::{Context, Result};
 
 /// Erases `slot` by flashing a single ERASED (0xFF) byte to it. Each flash is preceded by a complete sector erasion, thus this erases the whole sector / empties the slot
 pub fn erase_slots(slots: &SlotList, via: Transport) -> Result<()> {
+    println!("== Flash erasion can take 1 to 2 seconds per slot ==");
     match via {
         Transport::Probe => erase_slots_probe(&slots),
         Transport::Uart => {
@@ -15,17 +17,22 @@ pub fn erase_slots(slots: &SlotList, via: Transport) -> Result<()> {
             // TODO: will this for-loop work with the firmware state changes?
             for slot in slots.0.iter() {
                 println!(
-                    "erasing slot {} ({:#010x}, {} KB)",
+                    "Erasing slot {} ({:#010x}, {} KB)",
                     slot.index,
                     slot.region.base,
                     slot.region.length / 1024
                 );
 
-                client.erase_slot(slot.index as usize)?;
+                let erased_slot = client.erase_slot(slot.index as usize)?;
+                println!("Sucessfully erased slot {}", erased_slot);
             }
 
             println!("Remaining slots:");
-            scan_slots(Transport::Uart, false)
+            let slots = client.scan().context(
+                "no answer from the bootloader. make sure it is in the menu (hold B1 at reset)",
+            )?;
+            print_slots(&slots);
+            Ok(())
         }
     }
 }

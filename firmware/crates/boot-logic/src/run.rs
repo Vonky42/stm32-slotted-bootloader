@@ -1,4 +1,4 @@
-use crate::indicator::uart::UartIndicator;
+use crate::{indicator::uart::UartIndicator, menu::FlashOperation};
 
 use super::{Action, BootMenu, Indicator, MenuInput};
 use boot_core::{Duration, Instant, Slots};
@@ -17,7 +17,7 @@ where
 {
     loop {
         // Obtain action from bootloader menu (user/host)
-        let action: Action = BootMenu::run(slots, input, indicator, timeout, clock);
+        let action: Action = BootMenu::run(slots, input, indicator, timeout, &clock);
 
         // Handle `action` logic
         match action {
@@ -26,10 +26,10 @@ where
                 return slot_to_boot;
             }
             // TODO: DEBUG
-            Action::Flash(_) => {
-                indicator.1.send(boot_core::Event::Erased(1));
-                loop {}
+            Action::Flash(FlashOperation::Erase { slot }) => {
+                indicator.1.send(boot_core::Event::Erased(slot as u8));
             }
+            _ => {}
         }
     }
 }

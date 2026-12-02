@@ -124,10 +124,10 @@ impl Client {
 
     /// Requests a view of the slot table
     pub fn scan(&mut self) -> Result<Slots, Error> {
-        let deadline = Instant::now() + ANSWER_TIMEOUT;
+        let deadline = Instant::now() + RESEND_INTERVAL;
         loop {
             self.send(Command::List)?;
-            let resend_at = (Instant::now() + RESEND_INTERVAL).min(deadline);
+            let resend_at = (Instant::now() + ANSWER_TIMEOUT).min(deadline);
             let slots = self.wait_for(resend_at, |event| match event {
                 Event::Slots(slots) => Some(slots),
                 _ => None,
@@ -136,7 +136,7 @@ impl Client {
                 return Ok(slots);
             }
             if Instant::now() >= deadline {
-                return Err(Error::Timeout(ANSWER_TIMEOUT));
+                return Err(Error::Timeout(RESEND_INTERVAL));
             }
         }
     }

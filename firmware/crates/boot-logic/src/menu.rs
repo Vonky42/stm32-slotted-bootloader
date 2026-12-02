@@ -60,12 +60,7 @@ pub enum FlashOperation {
 }
 
 impl BootMenu {
-    pub fn new(
-        slots: Slots,
-        indicator: &mut impl Indicator,
-        now: Instant,
-        timeout: Option<Duration>,
-    ) -> Self {
+    pub fn new(slots: Slots, now: Instant, timeout: Option<Duration>) -> Self {
         let first_valid = slots.iter().position(|s| s.is_ok());
         let initial_state = first_valid.map_or(MenuState::NoValidSlot, |selected| {
             MenuState::Selecting(selected)
@@ -81,7 +76,6 @@ impl BootMenu {
             timeout,
             last_activity: now,
         };
-        menu.show(indicator, now);
         menu
     }
 
@@ -201,7 +195,7 @@ impl BootMenu {
         timeout: Option<Duration>,
         clock: impl Fn() -> Instant,
     ) -> Action {
-        let mut menu = Self::new(slots, indicator, clock(), timeout);
+        let mut menu = Self::new(slots, clock(), timeout);
         loop {
             let now = clock();
             if let Some(action) = input
