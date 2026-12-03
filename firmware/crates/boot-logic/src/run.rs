@@ -1,7 +1,7 @@
 use crate::{indicator::uart::UartIndicator, menu::FlashOperation};
 
 use super::{Action, BootMenu, Indicator, MenuInput};
-use boot_core::{Duration, Instant, Slots, Storage, scan_slots};
+use boot_core::{CommandError, Duration, Event, Instant, Slots, Storage, scan_slots};
 
 pub fn run<L, W>(
     mut slots: Slots,
@@ -9,7 +9,7 @@ pub fn run<L, W>(
     indicator: &mut (L, UartIndicator<W>),
     timeout: Option<Duration>,
     clock: impl Fn() -> Instant,
-    storage: impl Storage,
+    mut storage: impl Storage,
 ) -> usize
 where
     L: Indicator,
@@ -26,9 +26,13 @@ where
                 return slot_to_boot;
             }
             // TODO: DEBUG
-            Action::Flash(FlashOperation::Erase { slot }) => {
-                indicator.1.send(boot_core::Event::Erased(slot as u8));
-            }
+            Action::Flash(FlashOperation::Erase { slot }) => match storage.erase(&slot) {
+                Ok(_) => indicator.1.send(Event::Erased(slot.index)),
+                Err(err) => {
+                    debug!("erase of slot {} failed", slot.index);
+                    indicator.1.send(Event::Error(CommandError::Flash));
+                }
+            },
             _ => {}
         }
 

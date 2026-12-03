@@ -12,6 +12,7 @@ use crate::Error::Rejected;
 const BAUD_RATE: u32 = 115_200;
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(50); // 50 ms, NOTE this is not boot-core Duration! 
 const RESEND_INTERVAL: Duration = Duration::from_millis(500); // 500 ms, NOTE this is not boot-core Duration! 
+const ERASE_TIMEOUT: Duration = Duration::from_secs(5); // 5 s, flash erasion can take quite long
 /// ST-LINK USB vendor ID
 const ST_VID: u16 = 0x0483;
 
@@ -189,7 +190,7 @@ impl Client {
         let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
         self.send(Command::Erase(n))?;
 
-        let deadline = Instant::now() + ANSWER_TIMEOUT;
+        let deadline = Instant::now() + ERASE_TIMEOUT;
         let answer = self.wait_for(deadline, |event| match event {
             Event::Erased(erased_slot) => Some(Ok(erased_slot)),
             Event::Error(err) => Some(Err(err)),
@@ -200,7 +201,7 @@ impl Client {
             Some(Ok(erased_slot)) if erased_slot == n => Ok(erased_slot),
             Some(Ok(erased_slot)) => Err(Error::ErasedOther(erased_slot, n)),
             Some(Err(err)) => Err(Rejected(err)),
-            None => Err(Error::Timeout(ANSWER_TIMEOUT)),
+            None => Err(Error::Timeout(ERASE_TIMEOUT)),
         }
     }
 

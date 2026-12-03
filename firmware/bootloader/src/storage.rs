@@ -21,7 +21,9 @@ impl Storage for FlashStorage {
     fn erase(&mut self, slot: &Slot) -> Result<(), Self::Error> {
         let mut unlocked = FlashExt::unlocked(&mut self.flash);
         for sector in slot.region.sectors() {
-            unlocked.erase(sector)?;
+            unlocked
+                .erase(sector)
+                .inspect_err(|err| error!("flash erase: {:?}", defmt::Debug2Format(err)))?;
         }
         Ok(())
     }

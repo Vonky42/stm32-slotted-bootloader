@@ -1,8 +1,5 @@
 use crate::input::MenuInput;
-use boot_core::{
-    Command::{self, Erase},
-    CommandError, Duration, Instant, Slots,
-};
+use boot_core::{Command, CommandError, Duration, Instant, SLOTS, Slot, Slots};
 
 use crate::indicator::Indicator;
 
@@ -55,8 +52,8 @@ pub enum Action {
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum FlashOperation {
-    Erase { slot: usize },
-    Flash { slot: usize, size: u32 },
+    Erase { slot: Slot },
+    Flash { slot: Slot, size: u32 },
 }
 
 impl BootMenu {
@@ -149,9 +146,14 @@ impl BootMenu {
                     }
                 },
                 MenuCommand::Erase(slot) => {
-                    // TODO: valid slot check
                     debug!("Erase command received on firmware!");
-                    Some(Action::Flash(FlashOperation::Erase { slot }))
+                    match SLOTS.get(slot) {
+                        Some(&slot) => Some(Action::Flash(FlashOperation::Erase { slot })),
+                        None => {
+                            indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
+                            None
+                        }
+                    }
                 }
                 _ => None,
             }

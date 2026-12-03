@@ -9,7 +9,7 @@ defmt           = ["dep:defmt", "dep:defmt-rtt", "dep:panic-probe", "boot-core/d
 
 [dependencies]
 boot-core       = { workspace = true }
-boot-logic   = { workspace = true }
+boot-logic      = { workspace = true }
 boot-backend    = { workspace = true }
 
 stm32f4xx-hal   = { workspace = true }

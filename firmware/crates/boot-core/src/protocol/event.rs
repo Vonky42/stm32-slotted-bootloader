@@ -1,5 +1,5 @@
 use crate::{
-    CommandError::{InvalidSlot, NoValidSlot},
+    CommandError::{Flash, InvalidSlot, NoSuchSlot, NoValidSlot},
     HEADER_SIZE, SlotError, SlotHeader, Slots,
     protocol::err,
 };
@@ -34,6 +34,8 @@ pub enum Event {
 pub enum CommandError {
     InvalidSlot(u8, SlotError), // TODO: make it name fields using { ... }
     NoValidSlot,
+    NoSuchSlot(u8),
+    Flash,
 }
 
 const SLOT_PAYLOAD_MAX: usize = HEADER_SIZE as usize + 1;
@@ -65,6 +67,11 @@ impl Event {
                     buf[0] = err::NO_VALID_SLOT;
                     (tag::COMMAND_ERROR, 1)
                 }
+                NoSuchSlot(index) => {
+                    buf[0] = *index;
+                    (tag::COMMAND_ERROR, 1)
+                }
+                Flash => (tag::COMMAND_ERROR, 0),
             },
             Event::Erased(slot) => {
                 buf[0] = *slot;
@@ -110,6 +117,8 @@ fn decode_command_error(payload: &[u8]) -> Result<CommandError, MessageError> {
             }
         }
         err::NO_VALID_SLOT => CommandError::NoValidSlot,
+        err::NO_SUCH_SLOT => CommandError::NoSuchSlot(single_byte(payload)?),
+        err::FLASH => CommandError::Flash,
         other => return Err(MessageError::BadStatus(other)),
     };
 
