@@ -1,5 +1,5 @@
 use boot_core::{Region, Slot, Storage};
-use stm32f4xx_hal::pac;
+use stm32f4xx_hal::{flash::FlashExt, pac};
 
 pub struct FlashStorage {
     flash: pac::FLASH,
@@ -19,7 +19,11 @@ impl Storage for FlashStorage {
     }
 
     fn erase(&mut self, slot: &Slot) -> Result<(), Self::Error> {
-        todo!()
+        let mut unlocked = FlashExt::unlocked(&mut self.flash);
+        for sector in slot.region.sectors() {
+            unlocked.erase(sector)?;
+        }
+        Ok(())
     }
 
     fn write(&mut self, addr: u32, data: &[u8]) -> Result<(), Self::Error> {

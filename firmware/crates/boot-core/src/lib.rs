@@ -19,7 +19,7 @@ pub use crc::*;
 pub use header::*;
 pub use layout::*;
 #[cfg(feature = "build")]
-pub use memory_x::{emit_application_memory_x_from_env, emit_memory_x};
+pub use memory_x::{Image, emit_application_memory_x_from_env, emit_memory_x};
 pub use patch::*;
 pub use protocol::*;
 pub use scan::*;

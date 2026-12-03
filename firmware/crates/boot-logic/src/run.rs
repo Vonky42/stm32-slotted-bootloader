@@ -1,7 +1,7 @@
 use crate::{indicator::uart::UartIndicator, menu::FlashOperation};
 
 use super::{Action, BootMenu, Indicator, MenuInput};
-use boot_core::{Duration, Instant, Slots};
+use boot_core::{Duration, Instant, Slots, Storage, scan_slots};
 
 pub fn run<L, W>(
     mut slots: Slots,
@@ -9,7 +9,7 @@ pub fn run<L, W>(
     indicator: &mut (L, UartIndicator<W>),
     timeout: Option<Duration>,
     clock: impl Fn() -> Instant,
-    // TODO: storage: impl Storage trait
+    storage: impl Storage,
 ) -> usize
 where
     L: Indicator,
@@ -31,5 +31,7 @@ where
             }
             _ => {}
         }
+
+        slots = scan_slots(&storage);
     }
 }

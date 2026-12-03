@@ -1,5 +1,11 @@
-use crate::layout::{Image, RAM, Region, SLOTS};
+use crate::layout::{RAM, Region, SLOTS, Slot};
 use std::fmt::Write as _;
+
+#[derive(Clone, Copy, Debug)]
+pub enum Image {
+    Bootloader(Region),
+    Application(Slot),
+}
 
 const HEADER_SECTION: &str = "
 SECTIONS

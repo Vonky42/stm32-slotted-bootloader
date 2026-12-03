@@ -87,9 +87,14 @@ fn main() -> ! {
     );
 
     // Start the main bootloader logic & menu
-    let slot = boot_logic::run(slots, &mut input, &mut indicator, MENU_TIMEOUT, || {
-        boot_backend::clock::now()
-    });
+    let slot = boot_logic::run(
+        slots,
+        &mut input,
+        &mut indicator,
+        MENU_TIMEOUT,
+        || boot_backend::clock::now(),
+        storage,
+    );
     // TODO: de-init uart peripherals
     jump_to_slot(slot);
 }
