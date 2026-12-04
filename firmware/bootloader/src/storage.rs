@@ -1,4 +1,4 @@
-use boot_core::{Region, Slot, Storage};
+use boot_core::{FLASH_BASE, Region, Slot, Storage};
 use stm32f4xx_hal::{flash::FlashExt, pac};
 
 pub struct FlashStorage {
@@ -15,7 +15,8 @@ impl Storage for FlashStorage {
     type Error = stm32f4xx_hal::flash::Error;
 
     fn read(&self, region: Region) -> &[u8] {
-        unsafe { core::slice::from_raw_parts(region.base as *const u8, region.length as usize) }
+        let start = region.base as usize - self.flash.address();
+        &self.flash.read()[start..start + region.length as usize]
     }
 
     fn erase(&mut self, slot: &Slot) -> Result<(), Self::Error> {
@@ -29,6 +30,16 @@ impl Storage for FlashStorage {
     }
 
     fn write(&mut self, addr: u32, data: &[u8]) -> Result<(), Self::Error> {
-        todo!()
+        if data.is_empty() {
+            return Ok(());
+        }
+
+        let mut unlocked = FlashExt::unlocked(&mut self.flash);
+
+        unlocked
+            .program((addr - FLASH_BASE) as usize, data.iter())
+            .inspect_err(|err| error!("flash write: {:?}", defmt::Debug2Format(err)))?;
+
+        Ok(())
     }
 }

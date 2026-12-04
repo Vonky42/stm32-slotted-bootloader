@@ -8,7 +8,7 @@ mod storage;
 
 use crate::{board::Board, storage::FlashStorage};
 use boot_backend::jump_to_slot;
-use boot_core::{Duration, FrameReader, default_slot, scan_slots};
+use boot_core::{Duration, FrameReader, Region, Storage, default_slot, scan_slots};
 use boot_logic::{
     Action, BootMenu, Indicator, LedIndicator, SingleButton, indicator::uart::UartIndicator,
     input::uart::UartInput, run,
@@ -34,7 +34,25 @@ fn main() -> ! {
     // Initialized peripherals
     let mut board = Board::init();
 
-    let storage = FlashStorage::new(board.flash);
+    let mut storage = FlashStorage::new(board.flash);
+
+    // DEBUG
+    // ==================================================
+    let slot = SLOTS[3];
+    let base = slot.region.base;
+    storage.erase(&slot).unwrap();
+    storage.write(base, &[0xDE, 0xAD, 0xBE, 0xEF]).unwrap();
+    storage.write(base + 4, &[1, 2, 3, 4, 5]).unwrap();
+
+    let a = storage.read(Region { base, length: 4 });
+    let b = storage.read(Region {
+        base: base + 3,
+        length: 7,
+    });
+    defmt::info!("a = {=[u8]:x}, b = {=[u8]:x}", a, b);
+    assert_eq!(a, &[0xDE, 0xAD, 0xBE, 0xEF]);
+    assert_eq!(b, &[0xEF, 1, 2, 3, 4, 5, 0xFF]);
+    // ==================================================
 
     // Scan the flash slots
     let slots = scan_slots(&storage);

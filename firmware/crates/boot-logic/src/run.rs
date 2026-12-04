@@ -17,7 +17,9 @@ where
 {
     loop {
         // Obtain action from bootloader menu (user/host)
-        let action: Action = BootMenu::run(slots, input, indicator, timeout, &clock);
+        let mut menu = BootMenu::new(slots, clock(), timeout);
+        menu.show(&mut indicator.0, clock()); // drive only the LED indicator on startup
+        let action: Action = menu.run(input, indicator, &clock);
 
         // Handle `action` logic
         match action {
@@ -33,6 +35,7 @@ where
                     indicator.1.send(Event::Error(CommandError::Flash));
                 }
             },
+            // Action::Flash(FlashOperation::Flash { slot, size })
             _ => {}
         }
 

@@ -191,19 +191,18 @@ impl BootMenu {
 
     /// Run the bootloaders main (menu) loop
     pub fn run(
-        slots: Slots,
+        &mut self,
         input: &mut impl MenuInput,
         indicator: &mut impl Indicator,
-        timeout: Option<Duration>,
         clock: impl Fn() -> Instant,
     ) -> Action {
-        let mut menu = Self::new(slots, clock(), timeout);
+        // let mut menu = Self::new(slots, clock(), timeout);
         loop {
             let now = clock();
             if let Some(action) = input
                 .poll(now)
-                .and_then(|cmd| menu.handle(cmd, indicator, now))
-                .or_else(|| menu.tick(now))
+                .and_then(|cmd| self.handle(cmd, indicator, now))
+                .or_else(|| self.tick(now))
             {
                 return action;
             }

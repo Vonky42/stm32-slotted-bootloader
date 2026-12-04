@@ -31,3 +31,6 @@ pub const RAM: Region = Region::new(0x20000000, 128 * K);
 
 // KB constant
 const K: u32 = 1024;
+
+/// Flash base address
+pub const FLASH_BASE: u32 = 0x0800_0000;

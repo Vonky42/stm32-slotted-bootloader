@@ -4,7 +4,9 @@ use core::range::legacy::Range;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Region {
+    /// Base byte address
     pub base: u32,
+    /// Length in bytes
     pub length: u32,
 }
 

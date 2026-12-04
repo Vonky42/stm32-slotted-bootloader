@@ -16,7 +16,7 @@ mod tag {
     pub const SELECT: u8 = 0x03;
     pub const ERASE: u8 = 0x04;
     pub const WRITE: u8 = 0x05;
-    // pub const DATA: u8 = 0x06;
+    pub const DATA: u8 = 0x06;
     // pub const ABORT: u8 = 0x07;
 
     // Events

@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Refactored `/host` into `xtask`, `host-core`, and `host-uart`
+- Renamed `boot-frontend` to `boot-logic`
+- Split `boot-core/src/layout.rs` into a submodule `layout`
 
 ## [0.1.0] - 2026-11-27
 
