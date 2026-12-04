@@ -1,8 +1,8 @@
 use std::io::{self, BufReader, Read};
 
 use boot_core::{
-    Command, CommandError, Event, FrameReader, MAX_FRAME, MessageError, SlotHeader, Slots,
-    decode_frame,
+    Command, CommandError, Event, FrameReader, MAX_FRAME, MessageError, SlotError, SlotHeader,
+    Slots, decode_frame,
 };
 use serialport::{SerialPort, SerialPortType};
 use std::time::{Duration, Instant};
@@ -41,6 +41,9 @@ pub enum Error {
 
     #[error("bootloader erased slot {0} instead of {1}")]
     ErasedOther(u8, u8),
+
+    #[error("slot {index} failed verification after update: {error:?}")]
+    Verify { index: u8, error: SlotError },
 }
 
 pub struct Client {
@@ -200,6 +203,31 @@ impl Client {
         match answer {
             Some(Ok(erased_slot)) if erased_slot == n => Ok(erased_slot),
             Some(Ok(erased_slot)) => Err(Error::ErasedOther(erased_slot, n)),
+            Some(Err(err)) => Err(Rejected(err)),
+            None => Err(Error::Timeout(ERASE_TIMEOUT)),
+        }
+    }
+
+    pub fn flash_slot(&mut self, slot: usize, image: &[u8]) -> Result<SlotHeader, Error> {
+        let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
+        self.send(Command::Write {
+            slot: slot as u8,
+            size: image.len() as u32,
+        })?;
+
+        // TODO: transfer pingpong ahhhhh loop
+
+        // DEBUG
+        let deadline = Instant::now() + ERASE_TIMEOUT;
+        let answer = self.wait_for(deadline, |event| match event {
+            Event::Updated(slot_received) => Some(Ok(slot_received)),
+            Event::Error(err) => Some(Err(err)),
+            _ => None,
+        })?;
+
+        match answer {
+            Some(Ok(Ok(header))) => Ok(header),
+            Some(Ok(Err(error))) => Err(Error::Verify { index: n, error }),
             Some(Err(err)) => Err(Rejected(err)),
             None => Err(Error::Timeout(ERASE_TIMEOUT)),
         }

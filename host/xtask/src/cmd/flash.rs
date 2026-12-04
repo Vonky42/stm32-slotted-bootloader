@@ -1,6 +1,7 @@
 use crate::cargo;
 use crate::cli::*;
 use crate::cmd::scan::scan_slots;
+use crate::print::print_slot;
 use crate::probe;
 use anyhow::{Context, Result, bail};
 use boot_core::{BOOTLOADER_NAME, HEADER_SIZE, patch};
@@ -49,6 +50,12 @@ pub fn flash_app(application: &FlashApp) -> Result<()> {
             // TODO: or allow --no-reset which might be unsafe but a user problem to execute it
         }
         Transport::Uart => {
+            let mut client =
+                host_uart::Client::open(None).with_context(|| format!("opening uart port"))?;
+
+            // TODO
+            let header = client.flash_slot(application.slot.index as usize, &bin)?;
+
             bail!("UART flashing has not been implemented yet! Please use Probe-rs using ST-LINK")
         }
     }

@@ -10,8 +10,7 @@ use crate::{board::Board, storage::FlashStorage};
 use boot_backend::jump_to_slot;
 use boot_core::{Duration, FrameReader, Region, Storage, default_slot, scan_slots};
 use boot_logic::{
-    Action, BootMenu, Indicator, LedIndicator, SingleButton, indicator::uart::UartIndicator,
-    input::uart::UartInput, run,
+    Action, BootMenu, Indicator, LedIndicator, SingleButton, UartIndicator, UartInput, run,
 };
 use cortex_m_rt::entry;
 

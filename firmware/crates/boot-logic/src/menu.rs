@@ -27,6 +27,7 @@ pub enum MenuCommand {
     BootSlot(usize),
     SelectSlot(usize),
     Erase(usize),
+    Write { slot: usize, size: u32 },
 }
 
 impl MenuCommand {
@@ -36,7 +37,8 @@ impl MenuCommand {
             MenuCommand::List
             | MenuCommand::SelectSlot(_)
             | MenuCommand::BootSlot(_)
-            | MenuCommand::Erase(_) => true,
+            | MenuCommand::Erase(_)
+            | MenuCommand::Write { slot: _, size: _ } => true,
             MenuCommand::Next | MenuCommand::Arm | MenuCommand::Boot => false,
         }
     }
@@ -116,8 +118,13 @@ impl BootMenu {
                         Some(Action::Boot(index))
                     }
                     Some(Err(slot_error)) => {
-                        indicator
-                            .report_error(&CommandError::InvalidSlot(slot as u8, *slot_error), now);
+                        indicator.report_error(
+                            &CommandError::InvalidSlot {
+                                index: slot as u8,
+                                error: *slot_error,
+                            },
+                            now,
+                        );
                         None
                     }
                     None => {
@@ -135,8 +142,13 @@ impl BootMenu {
                     }
 
                     Some(Err(slot_error)) => {
-                        indicator
-                            .report_error(&CommandError::InvalidSlot(slot as u8, *slot_error), now);
+                        indicator.report_error(
+                            &CommandError::InvalidSlot {
+                                index: slot as u8,
+                                error: *slot_error,
+                            },
+                            now,
+                        );
                         None
                     }
                     None => {
@@ -145,10 +157,17 @@ impl BootMenu {
                         )
                     }
                 },
-                MenuCommand::Erase(slot) => {
-                    debug!("Erase command received on firmware!");
+                MenuCommand::Erase(slot) => match SLOTS.get(slot) {
+                    Some(&slot) => Some(Action::Flash(FlashOperation::Erase { slot })),
+                    None => {
+                        indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
+                        None
+                    }
+                },
+                MenuCommand::Write { slot, size } => {
+                    debug!("???");
                     match SLOTS.get(slot) {
-                        Some(&slot) => Some(Action::Flash(FlashOperation::Erase { slot })),
+                        Some(&slot) => Some(Action::Flash(FlashOperation::Flash { slot, size })),
                         None => {
                             indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
                             None
@@ -255,14 +274,22 @@ impl BootMenu {
     }
 }
 
-impl From<Command> for MenuCommand {
-    fn from(cmd: Command) -> Self {
+impl TryFrom<Command<'_>> for MenuCommand {
+    type Error = ();
+
+    fn try_from(cmd: Command) -> Result<Self, ()> {
         match cmd {
-            Command::List => MenuCommand::List,
-            Command::BootSlot(slot) => MenuCommand::BootSlot(slot as usize),
-            Command::Select(slot) => MenuCommand::SelectSlot(slot as usize),
-            Command::Boot => MenuCommand::Boot,
-            Command::Erase(slot) => MenuCommand::Erase(slot as usize),
+            Command::List => Ok(MenuCommand::List),
+            Command::BootSlot(slot) => Ok(MenuCommand::BootSlot(slot as usize)),
+            Command::Select(slot) => Ok(MenuCommand::SelectSlot(slot as usize)),
+            Command::Boot => Ok(MenuCommand::Boot),
+            Command::Erase(slot) => Ok(MenuCommand::Erase(slot as usize)),
+            Command::Write { slot, size } => Ok(MenuCommand::Write {
+                slot: slot as usize,
+                size,
+            }),
+            // commands that are not valid when inside the menu: ignore
+            Command::Data(_) => Err(()),
         }
     }
 }

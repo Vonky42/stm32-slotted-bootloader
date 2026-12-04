@@ -25,6 +25,8 @@ mod tag {
     pub const SELECTED: u8 = 0x83;
     pub const COMMAND_ERROR: u8 = 0x84;
     pub const ERASED: u8 = 0x85;
+    pub const WRITTEN: u8 = 0x86;
+    pub const UPDATED: u8 = 0x87;
 }
 
 mod err {

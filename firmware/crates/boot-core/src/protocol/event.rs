@@ -21,21 +21,34 @@ mod status {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Event {
+    /// Flash application slots as scanned and verified by the bootloader
     Slots(Slots),
+    /// A boot is pending
     BootPending(SlotHeader),
+    /// Slot selected
     Selected(SlotHeader),
+    /// Some error has occured
     Error(CommandError),
     /// Erased specified flash slot
     Erased(u8),
+    /// Sucessful write of received data plus the total written bytes in the current transfer
+    Written { total: u32 },
+    /// Slot has been updated
+    Updated(Result<SlotHeader, SlotError>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum CommandError {
-    InvalidSlot(u8, SlotError), // TODO: make it name fields using { ... }
+    /// This slot does not hold a valid (bootable) application
+    InvalidSlot { index: u8, error: SlotError },
+    /// There is no valid application in any slot
     NoValidSlot,
+    /// This slot does not exist / out-of-range
     NoSuchSlot(u8),
+    /// Error while interacting with memory (flash)
     Flash,
+    // TODO: transfer related errors probably
 }
 
 const SLOT_PAYLOAD_MAX: usize = HEADER_SIZE as usize + 1;
@@ -44,23 +57,32 @@ const HEADER_LEN: usize = size_of::<SlotHeader>();
 impl Event {
     pub fn encode(&self, dst: &mut [u8]) -> usize {
         let mut buf = [0u8; SLOT_PAYLOAD_MAX];
-        let (opcode, len) = match self {
+        let (tag, len) = match self {
             Event::Slots(slots) => (tag::SLOTS, encode_slots(slots, &mut buf)),
-            Event::BootPending(slot) => {
-                buf[..HEADER_LEN].copy_from_slice(&slot.as_bytes());
+            Event::BootPending(header) => {
+                buf[..HEADER_LEN].copy_from_slice(&header.as_bytes());
                 (tag::BOOT_PENDING, HEADER_LEN)
             }
-            Event::Selected(slot) => {
-                buf[..HEADER_LEN].copy_from_slice(&slot.as_bytes());
+            Event::Selected(header) => {
+                buf[..HEADER_LEN].copy_from_slice(&header.as_bytes());
                 (tag::SELECTED, HEADER_LEN)
+            }
+            // TODO: update
+            Event::Updated(slot) => {
+                let n = encode_slot(slot, &mut buf);
+                (tag::UPDATED, n)
+            }
+            Event::Written { total } => {
+                buf[..4].copy_from_slice(&total.to_le_bytes());
+                (tag::WRITTEN, 4)
             }
 
             // Command errors
             Event::Error(error) => match error {
-                InvalidSlot(index, slot_error) => {
+                InvalidSlot { index, error } => {
                     buf[0] = err::INVALID_SLOT;
                     buf[1] = *index;
-                    let n = encode_slot(&Err(*slot_error), &mut buf[2..]);
+                    let n = encode_slot(&Err(*error), &mut buf[2..]);
                     (tag::COMMAND_ERROR, 2 + n)
                 }
                 NoValidSlot => {
@@ -78,10 +100,10 @@ impl Event {
                 (tag::ERASED, 1)
             }
         };
-        encode_frame(opcode, &buf[..len], dst)
+        encode_frame(tag, &buf[..len], dst)
     }
 
-    pub fn decode(tag: u8, payload: &[u8]) -> Result<Self, MessageError> {
+    pub fn decode(tag: u8, mut payload: &[u8]) -> Result<Self, MessageError> {
         match tag {
             tag::COMMAND_ERROR => decode_command_error(payload).map(Event::Error),
             tag::SLOTS => decode_slots(payload).map(Event::Slots),
@@ -99,6 +121,13 @@ impl Event {
                 Ok(slot) => Ok(Event::Erased(slot)),
                 Err(e) => Err(e),
             },
+            tag::UPDATED => {
+                let slot = decode_slot(&mut payload)?;
+                if !payload.is_empty() {
+                    return Err(MessageError::BadLength);
+                }
+                Ok(Event::Updated(slot))
+            }
             other => Err(MessageError::UnknownTag(other)),
         }
     }
@@ -112,7 +141,10 @@ fn decode_command_error(payload: &[u8]) -> Result<CommandError, MessageError> {
         err::INVALID_SLOT => {
             let [slot] = *take::<1>(&mut rest)?;
             match decode_slot(&mut rest)? {
-                Err(slot_error) => CommandError::InvalidSlot(slot, slot_error),
+                Err(slot_error) => CommandError::InvalidSlot {
+                    index: slot,
+                    error: slot_error,
+                },
                 Ok(_) => return Err(MessageError::BadStatus(status::OK)),
             }
         }

@@ -1,7 +1,7 @@
-use crate::{indicator::uart::UartIndicator, menu::FlashOperation};
+use crate::{indicator::uart::UartIndicator, menu::FlashOperation, transfer};
 
 use super::{Action, BootMenu, Indicator, MenuInput};
-use boot_core::{CommandError, Duration, Event, Instant, Slots, Storage, scan_slots};
+use boot_core::{CommandError, Duration, Event, Instant, Slots, Storage, scan_slots, validate};
 
 pub fn run<L, W>(
     mut slots: Slots,
@@ -27,18 +27,35 @@ where
                 indicator.flush();
                 return slot_to_boot;
             }
-            // TODO: DEBUG
-            Action::Flash(FlashOperation::Erase { slot }) => match storage.erase(&slot) {
-                Ok(_) => indicator.1.send(Event::Erased(slot.index)),
-                Err(err) => {
-                    debug!("erase of slot {} failed", slot.index);
-                    indicator.1.send(Event::Error(CommandError::Flash));
+            Action::Flash(FlashOperation::Erase { slot }) => {
+                // Report on what happened
+                match storage.erase(&slot) {
+                    Ok(_) => indicator.1.send(Event::Erased(slot.index)),
+                    Err(_) => {
+                        debug!("erase of slot {} failed", slot.index);
+                        indicator.1.send(Event::Error(CommandError::Flash));
+                    }
                 }
-            },
-            // Action::Flash(FlashOperation::Flash { slot, size })
-            _ => {}
-        }
 
-        slots = scan_slots(&storage);
+                // Update the slots entry after the operation
+                let scanned = validate(&storage, slot);
+                slots[slot.index as usize] = scanned;
+            }
+            Action::Flash(FlashOperation::Flash { slot, size }) => {
+                let transfer = transfer::run(&slot, size, &mut storage);
+
+                // Update the slots entry after the operation
+                let scanned = validate(&storage, slot);
+                slots[slot.index as usize] = scanned;
+
+                // Report on what happened
+                let event = match transfer {
+                    Err(err) => Event::Error(err),
+                    Ok(()) => Event::Updated(scanned),
+                };
+
+                indicator.1.send(event);
+            }
+        }
     }
 }

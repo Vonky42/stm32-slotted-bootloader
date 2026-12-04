@@ -3,14 +3,13 @@
 #[macro_use]
 mod fmt;
 
-pub mod indicator;
-pub mod input;
-pub mod menu;
-pub mod run;
+mod indicator;
+mod input;
+mod menu;
+mod run;
+mod transfer;
 
-pub use indicator::{Indicator, led::LedIndicator};
-pub use input::{MenuInput, single_button::SingleButton};
+pub use indicator::{Indicator, led::LedIndicator, uart::UartIndicator};
+pub use input::{MenuInput, single_button::SingleButton, uart::UartInput};
 pub use menu::{Action, BootMenu, MenuCommand};
 pub use run::run;
-
-use boot_core::Instant;
