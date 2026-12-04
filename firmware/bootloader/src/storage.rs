@@ -1,3 +1,4 @@
+use crate::fmt::Debug2Format;
 use boot_core::{FLASH_BASE, Region, Slot, Storage};
 use stm32f4xx_hal::{flash::FlashExt, pac};
 
@@ -24,7 +25,7 @@ impl Storage for FlashStorage {
         for sector in slot.region.sectors() {
             unlocked
                 .erase(sector)
-                .inspect_err(|err| error!("flash erase: {:?}", defmt::Debug2Format(err)))?;
+                .inspect_err(|err| error!("flash erase: {:?}", Debug2Format(err)))?;
         }
         Ok(())
     }
@@ -38,7 +39,7 @@ impl Storage for FlashStorage {
 
         unlocked
             .program((addr - FLASH_BASE) as usize, data.iter())
-            .inspect_err(|err| error!("flash write: {:?}", defmt::Debug2Format(err)))?;
+            .inspect_err(|err| error!("flash write: {:?}", Debug2Format(err)))?;
 
         Ok(())
     }
