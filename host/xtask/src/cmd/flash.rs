@@ -53,10 +53,8 @@ pub fn flash_app(application: &FlashApp) -> Result<()> {
             let mut client =
                 host_uart::Client::open(None).with_context(|| format!("opening uart port"))?;
 
-            // TODO
             let header = client.flash_slot(application.slot.index as usize, &bin)?;
-
-            bail!("UART flashing has not been implemented yet! Please use Probe-rs using ST-LINK")
+            println!("Sucessfully flashed application: {}", header.name());
         }
     }
 

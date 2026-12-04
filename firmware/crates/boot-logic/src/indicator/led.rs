@@ -63,7 +63,7 @@ impl<P: OutputPin> Indicator for LedIndicator<P> {
     }
 
     // once UART flasing/updating is implemented
-    fn _show_updating(&mut self, now: Instant) {
+    fn show_updating(&mut self, now: Instant) {
         self.start(Pattern::Solid, now)
     }
 

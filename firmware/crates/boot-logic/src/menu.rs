@@ -167,7 +167,10 @@ impl BootMenu {
                 MenuCommand::Write { slot, size } => {
                     debug!("???");
                     match SLOTS.get(slot) {
-                        Some(&slot) => Some(Action::Flash(FlashOperation::Flash { slot, size })),
+                        // TODO: return to stop unsollicted "Selected"?
+                        Some(&slot) => {
+                            return Some(Action::Flash(FlashOperation::Flash { slot, size }));
+                        }
                         None => {
                             indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
                             None
@@ -203,6 +206,7 @@ impl BootMenu {
             }
         };
 
+        // TODO: change it so Selected is only emitted when selection actually changes
         self.show(indicator, now);
 
         action

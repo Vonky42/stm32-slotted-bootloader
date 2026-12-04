@@ -29,7 +29,7 @@ impl<W: embedded_hal_nb::serial::Write<u8>> Indicator for UartIndicator<W> {
     fn show_boot_pending(&mut self, _slot: usize, info: &SlotHeader, _now: Instant) {
         self.send(Event::BootPending(*info));
     }
-    fn _show_updating(&mut self, _now: Instant) {}
+    fn show_updating(&mut self, _now: Instant) {}
     fn show_error(&mut self, _now: Instant) {}
     fn tick(&mut self, _now: Instant) {}
     fn show_scan(&mut self, slots: &Slots) {

@@ -1,11 +1,11 @@
-use crate::{indicator::uart::UartIndicator, menu::FlashOperation, transfer};
+use crate::{UartInput, indicator::uart::UartIndicator, menu::FlashOperation, transfer};
 
 use super::{Action, BootMenu, Indicator, MenuInput};
 use boot_core::{CommandError, Duration, Event, Instant, Slots, Storage, scan_slots, validate};
 
-pub fn run<L, W>(
+pub fn run<L, W, B, R>(
     mut slots: Slots,
-    input: &mut impl MenuInput,
+    input: &mut (B, UartInput<R>),
     indicator: &mut (L, UartIndicator<W>),
     timeout: Option<Duration>,
     clock: impl Fn() -> Instant,
@@ -14,6 +14,8 @@ pub fn run<L, W>(
 where
     L: Indicator,
     W: embedded_hal_nb::serial::Write<u8>,
+    B: MenuInput,
+    R: embedded_hal_nb::serial::Read<u8>,
 {
     loop {
         // Obtain action from bootloader menu (user/host)
@@ -42,7 +44,16 @@ where
                 slots[slot.index as usize] = scanned;
             }
             Action::Flash(FlashOperation::Flash { slot, size }) => {
-                let transfer = transfer::run(&slot, size, &mut storage);
+                indicator.show_updating(clock());
+
+                let transfer = transfer::run(
+                    &slot,
+                    size,
+                    &mut storage,
+                    &mut input.1,
+                    &mut indicator.1,
+                    &clock,
+                );
 
                 // Update the slots entry after the operation
                 let scanned = validate(&storage, slot);

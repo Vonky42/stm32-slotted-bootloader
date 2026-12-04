@@ -93,7 +93,10 @@ impl Event {
                     buf[0] = *index;
                     (tag::COMMAND_ERROR, 1)
                 }
-                Flash => (tag::COMMAND_ERROR, 0),
+                Flash => {
+                    buf[0] = err::FLASH;
+                    (tag::COMMAND_ERROR, 1)
+                }
             },
             Event::Erased(slot) => {
                 buf[0] = *slot;
@@ -127,6 +130,12 @@ impl Event {
                     return Err(MessageError::BadLength);
                 }
                 Ok(Event::Updated(slot))
+            }
+            tag::WRITTEN => {
+                let bytes: [u8; 4] = payload.try_into().map_err(|_| MessageError::BadLength)?;
+                Ok(Event::Written {
+                    total: u32::from_le_bytes(bytes),
+                })
             }
             other => Err(MessageError::UnknownTag(other)),
         }

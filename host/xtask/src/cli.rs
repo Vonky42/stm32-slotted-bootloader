@@ -117,7 +117,7 @@ pub struct FlashApp {
     #[arg(long, value_parser = parse_slot)]
     pub slot: Slot,
 
-    #[arg(long, value_enum, default_value_t = Transport::Probe)]
+    #[arg(long, value_enum, default_value_t = Transport::Uart)]
     pub via: Transport,
 
     #[command(flatten)]
