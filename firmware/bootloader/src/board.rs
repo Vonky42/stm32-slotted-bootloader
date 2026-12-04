@@ -1,4 +1,3 @@
-use super::FlashStorage;
 use boot_core::SYSCLK_HZ;
 use stm32f4xx_hal::{
     gpio::{GpioExt, Input, Output, PA5, PC13, PushPull},

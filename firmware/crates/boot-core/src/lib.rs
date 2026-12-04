@@ -1,5 +1,8 @@
 #![cfg_attr(not(feature = "build"), no_std)]
 
+#[macro_use]
+mod fmt;
+
 mod crc;
 mod header;
 mod layout;

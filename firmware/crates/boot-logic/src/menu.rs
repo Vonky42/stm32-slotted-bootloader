@@ -101,6 +101,8 @@ impl BootMenu {
         now: Instant,
     ) -> Option<Action> {
         self.last_activity = now;
+        let prev_state = self.state;
+        let mut answer = false; // whether to report unchanged menu state (answer to uart host)
         debug!("[BootMenu/handle]: hadling {}", cmd);
 
         let action = if cmd.is_stateless() {
@@ -138,6 +140,7 @@ impl BootMenu {
                     Some(Ok(_)) => {
                         debug!("slot selected now: {}", slot);
                         self.state = MenuState::Selecting(slot);
+                        answer = true;
                         None
                     }
 
@@ -164,19 +167,15 @@ impl BootMenu {
                         None
                     }
                 },
-                MenuCommand::Write { slot, size } => {
-                    debug!("???");
-                    match SLOTS.get(slot) {
-                        // TODO: return to stop unsollicted "Selected"?
-                        Some(&slot) => {
-                            return Some(Action::Flash(FlashOperation::Flash { slot, size }));
-                        }
-                        None => {
-                            indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
-                            None
-                        }
+                MenuCommand::Write { slot, size } => match SLOTS.get(slot) {
+                    Some(&slot) => {
+                        return Some(Action::Flash(FlashOperation::Flash { slot, size }));
                     }
-                }
+                    None => {
+                        indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
+                        None
+                    }
+                },
                 _ => None,
             }
         } else {
@@ -206,8 +205,9 @@ impl BootMenu {
             }
         };
 
-        // TODO: change it so Selected is only emitted when selection actually changes
-        self.show(indicator, now);
+        if self.state != prev_state {
+            self.show(indicator, now);
+        }
 
         action
     }
