@@ -1,10 +1,11 @@
 use crate::cargo;
 use crate::cli::*;
 use crate::cmd::scan::scan_slots;
-use crate::print::print_slot;
 use crate::probe;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use boot_core::{BOOTLOADER_NAME, HEADER_SIZE, patch};
+use indicatif::{ProgressBar, ProgressStyle};
+use std::time::Duration;
 
 /// Flashses the bootloader
 pub fn flash_bootloader(build_args: &BuildArgs, log: bool) -> Result<()> {
@@ -50,10 +51,29 @@ pub fn flash_app(application: &FlashApp) -> Result<()> {
             // TODO: or allow --no-reset which might be unsafe but a user problem to execute it
         }
         Transport::Uart => {
+            // Open UART client
             let mut client =
                 host_uart::Client::open(None).with_context(|| format!("opening uart port"))?;
 
-            let header = client.flash_slot(application.slot.index as usize, &bin)?;
+            // Progress bar
+            let bar = ProgressBar::new(bin.len() as u64);
+            bar.set_style(ProgressStyle::with_template("{msg:>8} [{bar:40.cyan/blue}] {bytes:>9}/{total_bytes} {binary_bytes_per_sec:>11} eta {eta}",)?.progress_chars("=> "));
+            bar.set_message("erasing");
+            bar.enable_steady_tick(Duration::from_millis(100));
+
+            let header = client.flash_slot(application.slot.index as usize, &bin, |progress| {
+                if progress > 0 {
+                    bar.set_message("writing");
+                }
+                bar.set_position(progress as u64);
+            });
+
+            match &header {
+                Ok(_) => bar.finish_with_message("done"),
+                Err(_) => bar.abandon_with_message("failed"),
+            }
+
+            let header = header?;
             println!("Sucessfully flashed application: {}", header.name());
         }
     }

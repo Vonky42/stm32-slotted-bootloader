@@ -10,3 +10,4 @@ host-core   = { workspace = true }
 host-uart   = { path = "../crates/host-uart" }
 anyhow      = { workspace = true }
 probe-rs    = "0.32.0"
+indicatif   = "0.18.6"

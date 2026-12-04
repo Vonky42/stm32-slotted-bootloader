@@ -214,7 +214,12 @@ impl Client {
         }
     }
 
-    pub fn flash_slot(&mut self, slot: usize, image: &[u8]) -> Result<SlotHeader, Error> {
+    pub fn flash_slot(
+        &mut self,
+        slot: usize,
+        image: &[u8],
+        mut progress: impl FnMut(usize),
+    ) -> Result<SlotHeader, Error> {
         // let start = Instant::now(); // DEBUG
 
         let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
@@ -241,9 +246,6 @@ impl Client {
 
         // eprintln!("[{:>8.3?}] Erased received", start.elapsed());
 
-        // TODO: transfer pingpong ahhhhh loop
-        const MAX_PAYLOAD: usize = 256; // overwrite DEBUG, originally 1024
-
         let mut sent: u32 = 0;
         for chunk in image.chunks(MAX_PAYLOAD) {
             sent += chunk.len() as u32;
@@ -264,6 +266,8 @@ impl Client {
                     got: total,
                 });
             }
+
+            progress(total as usize);
         }
 
         // DEBUG
