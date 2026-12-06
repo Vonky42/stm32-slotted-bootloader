@@ -6,12 +6,12 @@ pub const HEADER_SIZE: u32 = 0x200;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Slot {
-    pub index: u8,
+    pub index: usize,
     pub region: Region,
 }
 
 impl Slot {
-    pub const fn new(index: u8, region: Region) -> Self {
+    pub const fn new(index: usize, region: Region) -> Self {
         Self { index, region }
     }
 

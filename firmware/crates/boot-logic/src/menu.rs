@@ -81,11 +81,9 @@ impl BootMenu {
     /// Forward the boot menu's state to the implemented indicator(s)
     pub fn show(&self, indicator: &mut impl Indicator, now: Instant) {
         match self.state {
-            MenuState::Selecting(slot_index) => indicator.show_selection(
-                slot_index as u8,
-                &self.slots[slot_index].ok().unwrap(),
-                now,
-            ),
+            MenuState::Selecting(slot_index) => {
+                indicator.show_selection(slot_index, &self.slots[slot_index].ok().unwrap(), now)
+            }
             MenuState::Armed(slot_index) => {
                 indicator.show_boot_pending(slot_index, &self.slots[slot_index].ok().unwrap(), now)
             }

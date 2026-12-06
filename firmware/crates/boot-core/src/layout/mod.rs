@@ -21,10 +21,10 @@ pub use sector::*;
 pub use slot::*;
 
 /// Bootloader (sectors 0-1)
-pub const BOOTLOADER: Region = Region::from_sectors(0..2);
+pub const BOOTLOADER: Region = Region::from_sectors(0..=1);
 
 /// Persistent swap-style config (sectors 2-3)
-pub const _CONFIG: Region = Region::from_sectors(2..4);
+pub const _CONFIG: Region = Region::from_sectors(2..=3);
 
 /// Ram
 pub const RAM: Region = Region::new(0x20000000, 128 * K);

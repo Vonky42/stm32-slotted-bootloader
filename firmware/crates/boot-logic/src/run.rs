@@ -32,7 +32,7 @@ where
             Action::Flash(FlashOperation::Erase { slot }) => {
                 // Report on what happened
                 match storage.erase(&slot) {
-                    Ok(_) => indicator.1.send(Event::Erased(slot.index)),
+                    Ok(_) => indicator.1.send(Event::Erased(slot.index as u8)),
                     Err(_) => {
                         debug!("erase of slot {} failed", slot.index);
                         indicator.1.send(Event::Error(CommandError::Flash));

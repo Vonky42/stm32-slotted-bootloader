@@ -33,7 +33,7 @@ pub enum Error {
     NoSuchSlot(usize),
 
     #[error("bootloader is booting slot {0} instead (button pressed?)")]
-    BootedOther(u8),
+    BootedOther(usize),
 
     #[error("bootloader rejected the command: {0:?}")]
     Rejected(CommandError),
@@ -41,11 +41,11 @@ pub enum Error {
     #[error("bootloader sent an event that host doesn't understand (tag 0x{tag:02x}): {error:?}")]
     Protocol { tag: u8, error: MessageError },
 
-    #[error("bootloader erased slot {0} instead of {1}")]
-    ErasedOther(u8, u8),
+    #[error("bootloader erased slot {got} instead of {expected}")]
+    ErasedOther { expected: usize, got: usize },
 
     #[error("slot {index} failed verification after update: {error:?}")]
-    Verify { index: u8, error: SlotError },
+    Verify { index: usize, error: SlotError },
 
     #[error("total written bytes returned does not match sent bytes")]
     TransferDesync { expected: u32, got: u32 },
@@ -174,7 +174,7 @@ impl Client {
 
         match answer {
             Ok(h) if slot.is_none_or(|slot| h.slot_number == slot as u8) => Ok(h),
-            Ok(h) => Err(Error::BootedOther(h.slot_number)),
+            Ok(h) => Err(Error::BootedOther(h.slot_number as usize)),
             Err(err) => Err(Rejected(err)),
         }
     }
@@ -209,7 +209,10 @@ impl Client {
 
         match answer {
             Ok(erased_slot) if erased_slot == n => Ok(erased_slot),
-            Ok(erased_slot) => Err(Error::ErasedOther(erased_slot, n)),
+            Ok(erased_slot) => Err(Error::ErasedOther {
+                expected: n as usize,
+                got: erased_slot as usize,
+            }),
             Err(err) => Err(Rejected(err)),
         }
     }
@@ -240,7 +243,12 @@ impl Client {
             _ => None,
         })? {
             Ok(slot) if slot == n => {}
-            Ok(slot) => return Err(Error::ErasedOther(slot, n)),
+            Ok(slot) => {
+                return Err(Error::ErasedOther {
+                    expected: n as usize,
+                    got: slot as usize,
+                });
+            }
             Err(err) => return Err(Error::Rejected(err)),
         }
 
@@ -280,7 +288,10 @@ impl Client {
 
         match answer {
             Ok(Ok(header)) => Ok(header),
-            Ok(Err(error)) => Err(Error::Verify { index: n, error }),
+            Ok(Err(error)) => Err(Error::Verify {
+                index: n as usize,
+                error,
+            }),
             Err(err) => Err(Rejected(err)),
         }
     }

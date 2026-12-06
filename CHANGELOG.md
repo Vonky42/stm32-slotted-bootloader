@@ -7,12 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### TODO
-
-- Fix inconsistency between u8 and usize for slot number across code base
 
 ### Added
 
+- UART application flashing with progress bar and data validation
 - UART as a Board struct field
 - UART is now added as both Indicator and MenuInput by default (configured in `main.rs`, LD2 led indicator is also default)
 - `xtask` 
@@ -21,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `xtask` commands now work over UART
 - `xtask erase` now accepts multiple slots
 - `xtask erase/flash` now show the bootloader's contents afterwards via `scan`
+- `xtash flash app` now flashes via uart as default
 
 #### Boot-core
 - UART protocol: frames of format `[tag][payload][crc]` encoded using COBS. `Command`s sent to bootloader, `Event`s received by host. Frame reader to construct from from bytes.

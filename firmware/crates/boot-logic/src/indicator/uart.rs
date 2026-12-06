@@ -23,7 +23,7 @@ impl<W: embedded_hal_nb::serial::Write<u8>> UartIndicator<W> {
 }
 
 impl<W: embedded_hal_nb::serial::Write<u8>> Indicator for UartIndicator<W> {
-    fn show_selection(&mut self, _slot: u8, info: &SlotHeader, _now: Instant) {
+    fn show_selection(&mut self, _slot: usize, info: &SlotHeader, _now: Instant) {
         self.send(Event::Selected(*info));
     }
     fn show_boot_pending(&mut self, _slot: usize, info: &SlotHeader, _now: Instant) {

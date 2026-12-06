@@ -1,5 +1,5 @@
 use super::SECTORS;
-use core::range::legacy::Range;
+use core::range::legacy::RangeInclusive;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -31,10 +31,11 @@ impl Region {
         self.base + self.length
     }
 
-    pub const fn from_sectors(sectors: Range<usize>) -> Region {
-        assert!(sectors.start < sectors.end && sectors.end <= SECTORS.len());
-        let front = SECTORS[sectors.start];
-        let last = SECTORS[sectors.end - 1];
+    pub const fn from_sectors(sectors: RangeInclusive<usize>) -> Region {
+        let (first, last) = (*sectors.start(), *sectors.end());
+        assert!(first <= last && last <= SECTORS.len());
+        let front = SECTORS[first];
+        let last = SECTORS[last];
         Region {
             base: front.base,
             length: last.end() - front.base,
@@ -45,7 +46,7 @@ impl Region {
         SECTORS[sector]
     }
 
-    pub fn sectors(&self) -> Range<u8> {
+    pub fn sectors(&self) -> RangeInclusive<usize> {
         let front = SECTORS
             .iter()
             .position(|s| s.base == self.base)
@@ -55,6 +56,6 @@ impl Region {
             .position(|s| self.end() == s.end())
             .expect("region must end on a sector boundary");
         assert!(front <= last, "region end lies before its start");
-        front as u8..last as u8 + 1
+        front..=last
     }
 }

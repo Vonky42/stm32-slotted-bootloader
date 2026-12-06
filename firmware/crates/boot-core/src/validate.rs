@@ -38,10 +38,10 @@ pub fn validate_header(slot: Slot, header: &SlotHeader) -> Result<SlotHeader, Sl
     // Valid header CRC: the remaining header fields can now be trusted
 
     // Built for this slot?
-    if header.slot_number != slot.index {
+    if header.slot_number != slot.index as u8 {
         return Err(WrongSlot {
             built_for: header.slot_number,
-            found_in: slot.index,
+            found_in: slot.index as u8,
         });
     }
 

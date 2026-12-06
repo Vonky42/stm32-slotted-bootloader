@@ -28,7 +28,7 @@ where
         CommandError::Flash
     })?;
 
-    uart_out.send(Event::Erased(slot.index));
+    uart_out.send(Event::Erased(slot.index as u8));
 
     let mut total: u32 = 0;
     let mut last_frame = clock();
