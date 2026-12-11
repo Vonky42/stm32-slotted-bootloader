@@ -1,9 +1,8 @@
 use std::io::{self, BufReader, Read};
 
 use boot_core::{
-    Command::{self, Data},
-    CommandError, Event, FrameReader, MAX_FRAME, MAX_PAYLOAD, MessageError, SlotError, SlotHeader,
-    Slots, decode_frame,
+    Command, CommandError, Event, FrameReader, MAX_FRAME, MAX_PAYLOAD, MessageError, SlotError,
+    SlotHeader, Slots, decode_frame,
 };
 use serialport::{SerialPort, SerialPortType};
 use std::time::{Duration, Instant};
@@ -12,7 +11,6 @@ use crate::Error::Rejected;
 
 const BAUD_RATE: u32 = 115_200;
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(50); // 50 ms, NOTE this is not boot-core Duration! 
-const RESEND_INTERVAL: Duration = Duration::from_millis(500); // 500 ms, NOTE this is not boot-core Duration! 
 const ERASE_TIMEOUT: Duration = Duration::from_secs(5); // 5 s, flash erasion can take quite long
 const TRANSFER_TIMEOUT: Duration = Duration::from_millis(100); // 100 ms TODO
 /// ST-LINK USB vendor ID

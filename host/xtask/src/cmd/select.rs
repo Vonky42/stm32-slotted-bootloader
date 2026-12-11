@@ -7,6 +7,6 @@ pub fn select_slot(slot: usize) -> Result<()> {
     let header = client.select_slot(slot)?;
     let slot = SLOTS[header.slot_number as usize];
     print!("Selected ");
-    print_slot(&slot, &header, false);
+    print_slot(&slot, &header);
     Ok(())
 }

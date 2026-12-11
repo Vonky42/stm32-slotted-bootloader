@@ -1,6 +1,7 @@
 use crate::cargo;
 use crate::cli::*;
 use crate::cmd::scan::scan_slots;
+use crate::print::print_slots;
 use crate::probe;
 use anyhow::{Context, Result};
 use boot_core::{BOOTLOADER_NAME, HEADER_SIZE, patch};
@@ -47,8 +48,8 @@ pub fn flash_app(application: &FlashApp) -> Result<()> {
         Transport::Probe => {
             probe::download_bin(&bin_path, application.slot.region.base)?;
             probe::reset()?;
-            // TODO: once persistent config is implemented make it so the bootloader menu is entered after this reset
-            // TODO: or allow --no-reset which might be unsafe but a user problem to execute it
+            println!("Bootloader now contains:");
+            scan_slots(Transport::Probe, true)
         }
         Transport::Uart => {
             // Open UART client
@@ -75,9 +76,13 @@ pub fn flash_app(application: &FlashApp) -> Result<()> {
 
             let header = header?;
             println!("Sucessfully flashed application: {}", header.name());
+
+            println!("Bootloader now contains:");
+            let slots = client.scan().context(
+                "no answer from the bootloader. make sure it is in the menu (hold B1 at reset)",
+            )?;
+            print_slots(&slots);
+            Ok(())
         }
     }
-
-    println!("Bootloader now contains:");
-    scan_slots(Transport::Uart, false)
 }
