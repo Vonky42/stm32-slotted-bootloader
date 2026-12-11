@@ -138,20 +138,15 @@ impl Client {
 
     /// Requests a view of the slot table
     pub fn scan(&mut self) -> Result<Slots, Error> {
-        let deadline = Instant::now() + RESEND_INTERVAL;
-        loop {
-            self.send(Command::List)?;
-            let resend_at = (Instant::now() + ANSWER_TIMEOUT).min(deadline);
-            match self.wait_for(resend_at, ANSWER_TIMEOUT, |event| match event {
+        self.send(Command::List)?;
+        self.wait_for(
+            Instant::now() + ANSWER_TIMEOUT,
+            ANSWER_TIMEOUT,
+            |event| match event {
                 Event::Slots(slots) => Some(slots),
                 _ => None,
-            }) {
-                Ok(slots) => return Ok(slots),
-                Err(Error::Timeout(_)) if Instant::now() < deadline => continue,
-                Err(Error::Timeout(_)) => return Err(Error::Timeout(RESEND_INTERVAL)),
-                Err(err) => return Err(err),
-            }
-        }
+            },
+        )
     }
 
     pub fn boot_slot(&mut self, slot: Option<usize>) -> Result<SlotHeader, Error> {

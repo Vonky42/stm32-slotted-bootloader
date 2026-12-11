@@ -100,8 +100,7 @@ impl BootMenu {
     ) -> Option<Action> {
         self.last_activity = now;
         let prev_state = self.state;
-        let mut answer = false; // whether to report unchanged menu state (answer to uart host)
-        debug!("[BootMenu/handle]: hadling {}", cmd);
+        debug!("[BootMenu/handle]: handling {}", cmd);
 
         let action = if cmd.is_stateless() {
             // Same meaning in every state
@@ -138,7 +137,6 @@ impl BootMenu {
                     Some(Ok(_)) => {
                         debug!("slot selected now: {}", slot);
                         self.state = MenuState::Selecting(slot);
-                        answer = true;
                         None
                     }
 

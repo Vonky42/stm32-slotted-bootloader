@@ -1,7 +1,7 @@
 use crate::{UartInput, indicator::uart::UartIndicator, menu::FlashOperation, transfer};
 
 use super::{Action, BootMenu, Indicator, MenuInput};
-use boot_core::{CommandError, Duration, Event, Instant, Slots, Storage, scan_slots, validate};
+use boot_core::{CommandError, Duration, Event, Instant, Slots, Storage, validate};
 
 pub fn run<L, W, B, R>(
     mut slots: Slots,
