@@ -23,15 +23,14 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
 }
 
 /// How long the bootmenu allows inactivity before booting into the default slot / selected slot (TODO)
-// pub const MENU_TIMEOUT: Option<Duration> = Some(Duration::from_millis(30_000)); // 30 seconds
-pub const MENU_TIMEOUT: Option<Duration> = None; // DEBUG
+pub const MENU_TIMEOUT: Option<Duration> = Some(Duration::from_millis(30_000)); // 30 seconds
 
 #[entry]
 fn main() -> ! {
     // Initialized peripherals
     let mut board = Board::init();
 
-    // let enter_menu = board.button_pressed();
+    let enter_menu = board.button_pressed();
 
     let storage = FlashStorage::new(board.flash);
 
@@ -40,11 +39,11 @@ fn main() -> ! {
     print_scan(&slots); // defmt
 
     // Holding the user button and the reset button enters the boot menu
-    // if !enter_menu {
-    //     if let Some(slot) = default_slot(&slots) {
-    //         jump_to_slot(slot);
-    //     }
-    // }
+    if !enter_menu {
+        if let Some(slot) = default_slot(&slots) {
+            jump_to_slot(slot);
+        }
+    }
 
     let now = boot_backend::clock::now();
     let (tx, rx) = board.uart.split();

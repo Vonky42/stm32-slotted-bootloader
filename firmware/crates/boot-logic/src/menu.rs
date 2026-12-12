@@ -100,6 +100,7 @@ impl BootMenu {
     ) -> Option<Action> {
         self.last_activity = now;
         let prev_state = self.state;
+        let mut requested = false;
         debug!("[BootMenu/handle]: handling {}", cmd);
 
         let action = if cmd.is_stateless() {
@@ -111,9 +112,9 @@ impl BootMenu {
                 }
                 // Boot slot or return InvalidSlot CommandError
                 MenuCommand::BootSlot(slot) => match self.slots.get(slot) {
-                    Some(Ok(slot)) => {
-                        let index = slot.slot_number as usize;
-                        indicator.show_boot_pending(index, slot, now);
+                    Some(Ok(slot_header)) => {
+                        let index = slot as usize;
+                        indicator.show_boot_pending(index, slot_header, now);
                         Some(Action::Boot(index))
                     }
                     Some(Err(slot_error)) => {
@@ -127,9 +128,8 @@ impl BootMenu {
                         None
                     }
                     None => {
-                        unreachable!(
-                            "this slot doesn't exist, but also should not be able to be selected by design?!"
-                        )
+                        indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
+                        None
                     }
                 },
                 // Select slot or return InvalidSlot CommandError
@@ -137,6 +137,7 @@ impl BootMenu {
                     Some(Ok(_)) => {
                         debug!("slot selected now: {}", slot);
                         self.state = MenuState::Selecting(slot);
+                        requested = true;
                         None
                     }
 
@@ -151,9 +152,8 @@ impl BootMenu {
                         None
                     }
                     None => {
-                        unreachable!(
-                            "this slot doesn't exist, but also should not be able to be selected by design?!"
-                        )
+                        indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
+                        None
                     }
                 },
                 MenuCommand::Erase(slot) => match SLOTS.get(slot) {
@@ -201,7 +201,7 @@ impl BootMenu {
             }
         };
 
-        if self.state != prev_state {
+        if self.state != prev_state || requested {
             self.show(indicator, now);
         }
 
@@ -221,7 +221,7 @@ impl BootMenu {
             if let Some(action) = input
                 .poll(now)
                 .and_then(|cmd| self.handle(cmd, indicator, now))
-                .or_else(|| self.tick(now))
+                .or_else(|| self.tick(indicator, now))
             {
                 return action;
             }
@@ -231,7 +231,7 @@ impl BootMenu {
     }
 
     /// Handle time-based menu logic such as the `timeout` if configured
-    pub fn tick(&mut self, now: Instant) -> Option<Action> {
+    pub fn tick(&mut self, indicator: &mut impl Indicator, now: Instant) -> Option<Action> {
         let timeout = self.timeout?;
         if now - self.last_activity < timeout {
             return None;
@@ -242,6 +242,8 @@ impl BootMenu {
                     "boot menu timeout reached. booting selected slot {}",
                     &self.selected().unwrap()
                 );
+                self.state = MenuState::Armed(s);
+                self.show(indicator, now);
                 Some(Action::Boot(s))
             }
             _ => None,

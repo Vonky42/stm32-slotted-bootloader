@@ -14,7 +14,6 @@ pub fn erase_slots(slots: &SlotList, via: Transport) -> Result<()> {
             let mut client =
                 host_uart::Client::open(None).with_context(|| format!("opening uart port"))?;
 
-            // TODO: will this for-loop work with the firmware state changes?
             for slot in slots.0.iter() {
                 println!(
                     "Erasing slot {} ({:#010x}, {} KB)",
@@ -59,5 +58,5 @@ fn erase_slots_probe(slots: &SlotList) -> Result<()> {
     probe::reset()?;
 
     println!("Remaining slots:");
-    scan_slots(Transport::Uart, false)
+    scan_slots(Transport::Probe, false)
 }

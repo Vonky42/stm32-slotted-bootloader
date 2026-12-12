@@ -1,5 +1,7 @@
 use crate::{UartIndicator, UartInput};
-use boot_core::{Command, CommandError, Duration, Event, Instant, Slot, SlotHeader, Storage};
+use boot_core::{
+    Command, CommandError, Duration, Event, HEADER_SIZE, Instant, Slot, SlotHeader, Storage,
+};
 pub const TRANSFER_FRAME_TIMEOUT: Duration = Duration::from_millis(2_000); // 2 s
 
 pub fn run<R, W>(
@@ -19,6 +21,9 @@ where
     // Check size
     if size > slot.region.length {
         debug!("[TRANSFER]: transfer size is larger that slot");
+        return Err(CommandError::Flash);
+    } else if size < HEADER_SIZE + 8 {
+        debug!("[TRANSFER]: transfer size is smaller than slot header");
         return Err(CommandError::Flash);
     }
 

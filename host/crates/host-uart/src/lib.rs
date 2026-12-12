@@ -12,7 +12,7 @@ use crate::Error::Rejected;
 const BAUD_RATE: u32 = 115_200;
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(50); // 50 ms, NOTE this is not boot-core Duration! 
 const ERASE_TIMEOUT: Duration = Duration::from_secs(5); // 5 s, flash erasion can take quite long
-const TRANSFER_TIMEOUT: Duration = Duration::from_millis(100); // 100 ms TODO
+const TRANSFER_TIMEOUT: Duration = Duration::from_millis(500); // 500 ms, giving data enough time to transmit
 /// ST-LINK USB vendor ID
 const ST_VID: u16 = 0x0483;
 
@@ -47,6 +47,9 @@ pub enum Error {
 
     #[error("total written bytes returned does not match sent bytes")]
     TransferDesync { expected: u32, got: u32 },
+
+    #[error("no ST-LINK serial port found")]
+    NoPort,
 }
 
 pub struct Client {
@@ -62,7 +65,7 @@ impl Client {
                 .timeout(ANSWER_TIMEOUT)
                 .open()?,
             None => {
-                let p = find_port()?.unwrap();
+                let p = find_port()?.ok_or(Error::NoPort)?;
                 serialport::new(p, BAUD_RATE)
                     .timeout(ANSWER_TIMEOUT)
                     .open()?
