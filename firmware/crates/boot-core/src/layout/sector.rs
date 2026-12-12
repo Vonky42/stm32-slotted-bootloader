@@ -3,7 +3,7 @@ use super::{K, Region};
 /// Hardware flash sectors. Refer to the hardware reference manual when setting
 /// these. The only important thing is that sector boundaries (start and end)
 /// align with the boards hardware sectors. This array has to be in increasing
-/// memory region order.
+/// memory address space order.
 pub const SECTORS: [Region; 8] = [
     // Sector 0
     Region {
