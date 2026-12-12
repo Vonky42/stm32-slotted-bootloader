@@ -62,7 +62,7 @@ fn events() -> Vec<Event> {
     events
 }
 
-// Compile time check/reminder that all events are being tested
+// Compile time check/reminder that all `Event`s are being tested
 fn _events_covered(e: &Event) {
     match e {
         Event::Slots(_)

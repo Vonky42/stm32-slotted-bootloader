@@ -67,3 +67,16 @@ fn commands(data: &[u8]) -> Vec<Command<'_>> {
         Command::Data(&data[..MAX_PAYLOAD]),
     ]
 }
+
+// Compile time check/reminder that all `Command`s are being tested
+fn _commands_covered(command: &Command) {
+    match command {
+        Command::List
+        | Command::Boot
+        | Command::BootSlot(_)
+        | Command::Select(_)
+        | Command::Erase(_)
+        | Command::Write { .. }
+        | Command::Data(_) => {}
+    }
+}

@@ -8,7 +8,7 @@ use super::{MessageError, encode_frame, tag};
 
 /// Per-slot status byte
 mod status {
-    pub const OK: u8 = 0x00; // + 48 header bytes
+    pub const OK: u8 = 0x00; // + 84 header bytes
     pub const EMPTY: u8 = 0x01; // -
     pub const BAD_MAGIC: u8 = 0x02; // + magic u32
     pub const BAD_HEADER_CRC: u8 = 0x03; // + stored u32, computed u32
