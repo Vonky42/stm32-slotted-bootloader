@@ -27,10 +27,30 @@ impl Slot {
     }
 }
 
-/// Indexed application `Slot` flash memory Regions
+/// Indexed application `Slot` flash memory Regions. Slots
+/// may not be assigned over overlapping sectors. This array
+/// should be in increase sector memory address space order.
 pub const SLOTS: [Slot; SLOT_COUNT] = [
     Slot::new(0, Region::from_sector(4)),
     Slot::new(1, Region::from_sector(5)),
     Slot::new(2, Region::from_sector(6)),
     Slot::new(3, Region::from_sector(7)),
 ];
+
+const _: () = {
+    let mut i = 0;
+    while i < SLOTS.len() {
+        if i != 0 {
+            assert!(
+                SLOTS[i - 1].region.end() <= SLOTS[i].region.base,
+                "slots overlap or are not sorted"
+            );
+        }
+        assert!(
+            SLOTS[i].index as usize == i,
+            "slot index doesn't match its array position"
+        );
+        assert!(SLOTS[i].region.length > HEADER_SIZE + 8, "slot too small");
+        i += 1;
+    }
+};
