@@ -14,7 +14,7 @@ impl<R: embedded_hal_nb::serial::Read<u8>> UartInput<R> {
         Self {
             rx,
             reader,
-            buf: [0x00; MAX_FRAME],
+            buf: [0u8; MAX_FRAME],
         }
     }
 

@@ -90,8 +90,9 @@ impl Event {
                     (tag::COMMAND_ERROR, 1)
                 }
                 NoSuchSlot(index) => {
-                    buf[0] = *index;
-                    (tag::COMMAND_ERROR, 1)
+                    buf[0] = err::NO_SUCH_SLOT;
+                    buf[1] = *index;
+                    (tag::COMMAND_ERROR, 2)
                 }
                 Flash => {
                     buf[0] = err::FLASH;
@@ -158,7 +159,7 @@ fn decode_command_error(payload: &[u8]) -> Result<CommandError, MessageError> {
             }
         }
         err::NO_VALID_SLOT => CommandError::NoValidSlot,
-        err::NO_SUCH_SLOT => CommandError::NoSuchSlot(single_byte(payload)?),
+        err::NO_SUCH_SLOT => return Ok(CommandError::NoSuchSlot(single_byte(rest)?)),
         err::FLASH => CommandError::Flash,
         other => return Err(MessageError::BadStatus(other)),
     };

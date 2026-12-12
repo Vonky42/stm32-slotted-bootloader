@@ -6,7 +6,7 @@ mod reader;
 
 pub use command::Command;
 pub use event::{CommandError, Event};
-pub use frame::{FrameError, MAX_FRAME, MAX_PAYLOAD, decode_frame, encode_frame};
+pub use frame::{FrameError, MAX_FRAME, MAX_PAYLOAD, MAX_RAW, decode_frame, encode_frame};
 pub use reader::FrameReader;
 
 mod tag {

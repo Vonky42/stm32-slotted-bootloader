@@ -12,6 +12,8 @@ Sector 6 | 0x0804 0000 - 0x0805 FFFF | 128 Kbytes
 Sector 7 | 0x0806 0000 - 0x0807 FFFF | 128 Kbytes
 ----------------------------------------------------- */
 
+// TODO: add compile time checks for sectors/slots
+
 mod region;
 mod sector;
 mod slot;
