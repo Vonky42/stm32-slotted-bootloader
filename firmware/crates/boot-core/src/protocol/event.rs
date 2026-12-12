@@ -1,5 +1,5 @@
 use crate::{
-    CommandError::{Flash, InvalidSlot, NoSuchSlot, NoValidSlot},
+    CommandError::{BadSize, Flash, InvalidSlot, NoSuchSlot, NoValidSlot, Timeout},
     HEADER_SIZE, SlotError, SlotHeader, Slots,
     protocol::err,
 };
@@ -46,9 +46,12 @@ pub enum CommandError {
     NoValidSlot,
     /// This slot does not exist / out-of-range
     NoSuchSlot(u8),
-    /// Error while interacting with memory (flash)
+    /// Flash erase or write failed
     Flash,
-    // TODO: transfer related errors probably
+    /// Image size doesn't fit the slot (or is too small)
+    BadSize(u32),
+    /// No data frame arrived within the transfer timeout
+    Timeout,
 }
 
 const SLOT_PAYLOAD_MAX: usize = HEADER_SIZE as usize + 1;
@@ -67,7 +70,6 @@ impl Event {
                 buf[..HEADER_LEN].copy_from_slice(&header.as_bytes());
                 (tag::SELECTED, HEADER_LEN)
             }
-            // TODO: update
             Event::Updated(slot) => {
                 let n = encode_slot(slot, &mut buf);
                 (tag::UPDATED, n)
@@ -78,27 +80,39 @@ impl Event {
             }
 
             // Command errors
-            Event::Error(error) => match error {
-                InvalidSlot { index, error } => {
-                    buf[0] = err::INVALID_SLOT;
-                    buf[1] = *index;
-                    let n = encode_slot(&Err(*error), &mut buf[2..]);
-                    (tag::COMMAND_ERROR, 2 + n)
-                }
-                NoValidSlot => {
-                    buf[0] = err::NO_VALID_SLOT;
-                    (tag::COMMAND_ERROR, 1)
-                }
-                NoSuchSlot(index) => {
-                    buf[0] = err::NO_SUCH_SLOT;
-                    buf[1] = *index;
-                    (tag::COMMAND_ERROR, 2)
-                }
-                Flash => {
-                    buf[0] = err::FLASH;
-                    (tag::COMMAND_ERROR, 1)
-                }
-            },
+            Event::Error(error) => {
+                let len = match error {
+                    InvalidSlot { index, error } => {
+                        buf[0] = err::INVALID_SLOT;
+                        buf[1] = *index;
+                        let n = encode_slot(&Err(*error), &mut buf[2..]);
+                        2 + n
+                    }
+                    NoValidSlot => {
+                        buf[0] = err::NO_VALID_SLOT;
+                        1
+                    }
+                    NoSuchSlot(index) => {
+                        buf[0] = err::NO_SUCH_SLOT;
+                        buf[1] = *index;
+                        2
+                    }
+                    Flash => {
+                        buf[0] = err::FLASH;
+                        1
+                    }
+                    BadSize(size) => {
+                        buf[0] = err::BAD_SIZE;
+                        buf[1..5].copy_from_slice(&size.to_le_bytes());
+                        5
+                    }
+                    Timeout => {
+                        buf[0] = err::TIMEOUT;
+                        1
+                    }
+                };
+                (tag::COMMAND_ERROR, len)
+            }
             Event::Erased(slot) => {
                 buf[0] = *slot;
                 (tag::ERASED, 1)
@@ -161,6 +175,11 @@ fn decode_command_error(payload: &[u8]) -> Result<CommandError, MessageError> {
         err::NO_VALID_SLOT => CommandError::NoValidSlot,
         err::NO_SUCH_SLOT => return Ok(CommandError::NoSuchSlot(single_byte(rest)?)),
         err::FLASH => CommandError::Flash,
+        err::BAD_SIZE => {
+            let size = u32::from_le_bytes(*take::<4>(&mut rest)?);
+            CommandError::BadSize(size)
+        }
+        err::TIMEOUT => CommandError::Timeout,
         other => return Err(MessageError::BadStatus(other)),
     };
 

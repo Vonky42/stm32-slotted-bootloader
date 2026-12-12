@@ -34,6 +34,8 @@ mod err {
     pub const NO_VALID_SLOT: u8 = 0x02;
     pub const NO_SUCH_SLOT: u8 = 0x03;
     pub const FLASH: u8 = 0x04;
+    pub const BAD_SIZE: u8 = 0x05;
+    pub const TIMEOUT: u8 = 0x06;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

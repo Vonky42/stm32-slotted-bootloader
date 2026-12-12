@@ -146,6 +146,8 @@ fn command_errors() -> Vec<CommandError> {
         CommandError::NoValidSlot,
         CommandError::NoSuchSlot(255),
         CommandError::Flash,
+        CommandError::Timeout,
+        CommandError::BadSize(8),
     ]);
     command_errors
 }

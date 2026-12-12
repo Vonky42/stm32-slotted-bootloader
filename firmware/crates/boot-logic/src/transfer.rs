@@ -28,6 +28,7 @@ where
     }
 
     // Erase the slot first. STM32 can only write 1 to 0 to so we need a clean slate of 0xFF
+    // TODO: persistent storage can later avoid erase of already erased sectors
     storage.erase(slot).map_err(|_| {
         debug!("[TRANSFER]: erase of slot {} failed", slot.index);
         CommandError::Flash
