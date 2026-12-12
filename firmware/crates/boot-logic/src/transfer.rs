@@ -19,12 +19,9 @@ where
     debug!("transfer run entered");
 
     // Check size
-    if size > slot.region.length {
-        debug!("[TRANSFER]: transfer size is larger that slot");
-        return Err(CommandError::Flash);
-    } else if size < HEADER_SIZE + 8 {
-        debug!("[TRANSFER]: transfer size is smaller than slot header");
-        return Err(CommandError::Flash);
+    if size > slot.region.length || size < HEADER_SIZE + 8 {
+        debug!("[TRANSFER]: transfer size is larger that slot or too small");
+        return Err(CommandError::BadSize(size));
     }
 
     // Erase the slot first. STM32 can only write 1 to 0 to so we need a clean slate of 0xFF
@@ -51,7 +48,7 @@ where
 
                 if total > size {
                     debug!("[TRANSFER]: received too many bytes");
-                    return Err(CommandError::Flash);
+                    return Err(CommandError::BadSize(total));
                 }
 
                 // Store the header and only write last
@@ -81,7 +78,7 @@ where
             None => {
                 if now - last_frame > TRANSFER_FRAME_TIMEOUT {
                     debug!("[TRANSFER]: frame timeout");
-                    return Err(CommandError::Flash);
+                    return Err(CommandError::Timeout);
                 }
             }
             _ => {
