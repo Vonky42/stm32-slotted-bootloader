@@ -24,6 +24,7 @@ pub use slot::*;
 pub const BOOTLOADER: Region = Region::from_sectors(0..=1);
 
 /// Persistent swap-style config (sectors 2-3)
+/// TODO
 pub const _CONFIG: Region = Region::from_sectors(2..=3);
 
 /// Ram

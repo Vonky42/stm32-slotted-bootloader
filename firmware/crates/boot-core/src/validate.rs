@@ -71,8 +71,6 @@ pub fn validate_image(
     }
 
     // Vector table
-    // let msp: u32 = unsafe { (application.base as *const u32).read() };
-    // let rv: u32 = unsafe { (application.base as *const u32).add(1).read() };
     let msp = u32::from_le_bytes(image[0..4].try_into().unwrap());
     let rv = u32::from_le_bytes(image[4..8].try_into().unwrap());
 
