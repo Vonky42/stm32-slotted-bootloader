@@ -15,7 +15,7 @@ boot-logic   = { path = "crates/boot-logic" }
 defmt           = "1"
 cortex-m        = "0.7.10"
 cortex-m-rt     = "0.7.7"
-defmt-rtt       = "1"
+defmt-rtt       = { version = "1", features = ["disable-blocking-mode"] }
 panic-probe     = { version = "1", features = ["print-defmt"] }
 stm32f4xx-hal   = { version = "0.23.0", features = ["stm32f411"] }
 crc             = "3"

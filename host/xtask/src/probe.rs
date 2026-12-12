@@ -32,7 +32,7 @@ pub fn reset() -> Result<()> {
 
 pub fn run_elf(elf: &Path) -> Result<()> {
     run(Command::new("probe-rs")
-        .args(["run", "--chip", CHIP])
+        .args(["run", "--chip", CHIP, "--no-catch-reset"])
         .arg(elf))
 }
 
