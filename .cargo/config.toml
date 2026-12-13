@@ -1,2 +1,4 @@
 [alias]
 xtask = "run --manifest-path host/xtask/Cargo.toml --"
+test-core = "nextest run --manifest-path firmware/crates/boot-core/Cargo.toml"
+test-core-default = "test --tests --manifest-path firmware/crates/boot-core/Cargo.toml"

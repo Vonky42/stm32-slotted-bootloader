@@ -59,7 +59,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "boot-frontend"
+name = "boot-logic"
 version = "0.1.0"
 dependencies = [
  "boot-core",
@@ -415,7 +415,7 @@ version = "0.1.0"
 dependencies = [
  "boot-backend",
  "boot-core",
- "boot-frontend",
+ "boot-logic",
  "cortex-m",
  "cortex-m-rt",
  "defmt",

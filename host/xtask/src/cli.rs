@@ -20,6 +20,10 @@ pub enum Cmd {
     Erase {
         /// The slot(s) to erase (example: "1,4,3"). Use "all" to erase all slots at once
         slots: SlotList,
+
+        /// Whether to perform the scane via probe-rs or UART (Default: UART)
+        #[arg(long, value_enum, default_value_t = Transport::Uart)]
+        via: Transport,
     },
     /// Scan the application slots
     Scan {
@@ -113,7 +117,7 @@ pub struct FlashApp {
     #[arg(long, value_parser = parse_slot)]
     pub slot: Slot,
 
-    #[arg(long, value_enum, default_value_t = Transport::Probe)]
+    #[arg(long, value_enum, default_value_t = Transport::Uart)]
     pub via: Transport,
 
     #[command(flatten)]

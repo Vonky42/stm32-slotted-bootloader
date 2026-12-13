@@ -12,7 +12,7 @@ impl<W: embedded_hal_nb::serial::Write<u8>> UartIndicator<W> {
     }
 
     /// Send an Event over UART
-    fn send(&mut self, event: Event) {
+    pub fn send(&mut self, event: Event) {
         debug!("sending: {}", &event);
         let mut buf = [0u8; MAX_FRAME];
         let n = event.encode(&mut buf);
@@ -23,14 +23,13 @@ impl<W: embedded_hal_nb::serial::Write<u8>> UartIndicator<W> {
 }
 
 impl<W: embedded_hal_nb::serial::Write<u8>> Indicator for UartIndicator<W> {
-    // TODO: MAKE info: &SlotHeader
-    fn show_selection(&mut self, _slot: u8, info: &SlotHeader, _now: Instant) {
+    fn show_selection(&mut self, _slot: usize, info: &SlotHeader, _now: Instant) {
         self.send(Event::Selected(*info));
     }
     fn show_boot_pending(&mut self, _slot: usize, info: &SlotHeader, _now: Instant) {
         self.send(Event::BootPending(*info));
     }
-    fn _show_updating(&mut self, _now: Instant) {}
+    fn show_updating(&mut self, _now: Instant) {}
     fn show_error(&mut self, _now: Instant) {}
     fn tick(&mut self, _now: Instant) {}
     fn show_scan(&mut self, slots: &Slots) {

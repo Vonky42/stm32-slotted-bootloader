@@ -10,16 +10,22 @@ edition         = "2024"
 [workspace.dependencies]
 boot-core       = { path = "crates/boot-core" }
 boot-backend    = { path = "crates/boot-backend" }
-boot-frontend   = { path = "crates/boot-frontend" }
+boot-logic   = { path = "crates/boot-logic" }
 
 defmt           = "1"
 cortex-m        = "0.7.10"
 cortex-m-rt     = "0.7.7"
-defmt-rtt       = "1"
+defmt-rtt       = { version = "1", features = ["disable-blocking-mode"] }
 panic-probe     = { version = "1", features = ["print-defmt"] }
 stm32f4xx-hal   = { version = "0.23.0", features = ["stm32f411"] }
 crc             = "3"
 embedded-hal    = "1.0"
+
+# Note that debug build does not fit (as of 2026-12-13)
+[profile.dev]
+opt-level       = "s"
+debug           = true
+lto             = true
 
 [profile.release]
 opt-level       = "s"

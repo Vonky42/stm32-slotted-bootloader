@@ -22,7 +22,7 @@ fn main() -> Result<()> {
             FlashTarget::Bootloader { build, log } => flash_bootloader(&build, *log),
             FlashTarget::App(application) => flash_app(application),
         },
-        Cmd::Erase { slots } => erase_slots(&slots),
+        Cmd::Erase { slots, via } => erase_slots(&slots, via),
         Cmd::Scan { under_reset, via } => scan_slots(via, under_reset),
         Cmd::Boot { slot } => boot(slot),
         Cmd::Select { slot } => select_slot(slot.index as usize),

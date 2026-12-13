@@ -51,3 +51,9 @@ macro_rules! my_assert_eq {
 macro_rules! my_assert_eq {
     ($($t:tt)*) => { ::core::assert_eq!($($t)*) };
 }
+
+#[cfg(feature = "defmt")]
+pub use defmt::Debug2Format;
+
+#[cfg(not(feature = "defmt"))]
+pub struct Debug2Format<'a, T: ?Sized>(pub &'a T);

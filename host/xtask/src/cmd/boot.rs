@@ -8,6 +8,6 @@ pub fn boot(slot: Option<Slot>) -> Result<()> {
     let header = client.boot_slot(slot)?;
     let slot = SLOTS[header.slot_number as usize];
     print!("Booting ");
-    print_slot(&slot, &header, false);
+    print_slot(&slot, &header);
     Ok(())
 }

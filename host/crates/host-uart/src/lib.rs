@@ -1,8 +1,8 @@
 use std::io::{self, BufReader, Read};
 
 use boot_core::{
-    Command, CommandError, Event, FrameReader, MAX_FRAME, MessageError, SlotHeader, Slots,
-    decode_frame,
+    Command, CommandError, Event, FrameReader, MAX_FRAME, MAX_PAYLOAD, MessageError, SlotError,
+    SlotHeader, Slots, decode_frame,
 };
 use serialport::{SerialPort, SerialPortType};
 use std::time::{Duration, Instant};
@@ -11,7 +11,8 @@ use crate::Error::Rejected;
 
 const BAUD_RATE: u32 = 115_200;
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(50); // 50 ms, NOTE this is not boot-core Duration! 
-const RESEND_INTERVAL: Duration = Duration::from_millis(500); // 500 ms, NOTE this is not boot-core Duration! 
+const ERASE_TIMEOUT: Duration = Duration::from_secs(5); // 5 s, flash erasion can take quite long
+const TRANSFER_TIMEOUT: Duration = Duration::from_millis(500); // 500 ms, giving data enough time to transmit
 /// ST-LINK USB vendor ID
 const ST_VID: u16 = 0x0483;
 
@@ -30,13 +31,25 @@ pub enum Error {
     NoSuchSlot(usize),
 
     #[error("bootloader is booting slot {0} instead (button pressed?)")]
-    BootedOther(u8),
+    BootedOther(usize),
 
     #[error("bootloader rejected the command: {0:?}")]
     Rejected(CommandError),
 
     #[error("bootloader sent an event that host doesn't understand (tag 0x{tag:02x}): {error:?}")]
     Protocol { tag: u8, error: MessageError },
+
+    #[error("bootloader erased slot {got} instead of {expected}")]
+    ErasedOther { expected: usize, got: usize },
+
+    #[error("slot {index} failed verification after update: {error:?}")]
+    Verify { index: usize, error: SlotError },
+
+    #[error("total written bytes returned does not match sent bytes")]
+    TransferDesync { expected: u32, got: u32 },
+
+    #[error("no ST-LINK serial port found")]
+    NoPort,
 }
 
 pub struct Client {
@@ -52,7 +65,7 @@ impl Client {
                 .timeout(ANSWER_TIMEOUT)
                 .open()?,
             None => {
-                let p = find_port()?.unwrap();
+                let p = find_port()?.ok_or(Error::NoPort)?;
                 serialport::new(p, BAUD_RATE)
                     .timeout(ANSWER_TIMEOUT)
                     .open()?
@@ -76,13 +89,14 @@ impl Client {
         Ok(())
     }
 
+    // TODO: change it to return Error when timeout rather than None?
     /// Get the next Event from the UART port
-    fn get_next_event(&mut self, deadline: Instant) -> Result<Option<Event>, Error> {
+    fn get_next_event(&mut self, deadline: Instant, timeout: Duration) -> Result<Event, Error> {
         let mut frame_buf = [0u8; MAX_FRAME];
         let mut byte = [0u8; 1];
         loop {
             if Instant::now() >= deadline {
-                return Ok(None);
+                return Err(Error::Timeout(timeout));
             }
             match self.port.read(&mut byte) {
                 Ok(1) => {}
@@ -99,9 +113,12 @@ impl Client {
                 continue;
             };
             // Escalate this error: useful debugging information
+
+            // eprintln!("rx: tag {tag:#04x}, {} B: {payload:02x?}", payload.len()); // TODO: DEBUG
+
             let event =
                 Event::decode(tag, payload).map_err(|error| Error::Protocol { tag: tag, error })?;
-            return Ok(Some(event));
+            return Ok(event);
         }
     }
 
@@ -109,33 +126,28 @@ impl Client {
     fn wait_for<T>(
         &mut self,
         deadline: Instant,
+        timeout: Duration,
         mut pick: impl FnMut(Event) -> Option<T>,
-    ) -> Result<Option<T>, Error> {
-        while let Some(event) = self.get_next_event(deadline)? {
+    ) -> Result<T, Error> {
+        loop {
+            let event = self.get_next_event(deadline, timeout)?;
             if let Some(value) = pick(event) {
-                return Ok(Some(value));
+                return Ok(value);
             }
         }
-        Ok(None)
     }
 
     /// Requests a view of the slot table
     pub fn scan(&mut self) -> Result<Slots, Error> {
-        let deadline = Instant::now() + ANSWER_TIMEOUT;
-        loop {
-            self.send(Command::List)?;
-            let resend_at = (Instant::now() + RESEND_INTERVAL).min(deadline);
-            let slots = self.wait_for(resend_at, |event| match event {
+        self.send(Command::List)?;
+        self.wait_for(
+            Instant::now() + ANSWER_TIMEOUT,
+            ANSWER_TIMEOUT,
+            |event| match event {
                 Event::Slots(slots) => Some(slots),
                 _ => None,
-            })?;
-            if let Some(slots) = slots {
-                return Ok(slots);
-            }
-            if Instant::now() >= deadline {
-                return Err(Error::Timeout(ANSWER_TIMEOUT));
-            }
-        }
+            },
+        )
     }
 
     pub fn boot_slot(&mut self, slot: Option<usize>) -> Result<SlotHeader, Error> {
@@ -150,17 +162,16 @@ impl Client {
         }
 
         let deadline = Instant::now() + ANSWER_TIMEOUT;
-        let answer = self.wait_for(deadline, |event| match event {
+        let answer = self.wait_for(deadline, ANSWER_TIMEOUT, |event| match event {
             Event::BootPending(h) => Some(Ok(h)),
             Event::Error(err) => Some(Err(err)),
             _ => None,
         })?;
 
         match answer {
-            Some(Ok(h)) if slot.is_none_or(|slot| h.slot_number == slot as u8) => Ok(h),
-            Some(Ok(h)) => Err(Error::BootedOther(h.slot_number)),
-            Some(Err(err)) => Err(Rejected(err)),
-            None => Err(Error::Timeout(ANSWER_TIMEOUT)),
+            Ok(h) if slot.is_none_or(|slot| h.slot_number == slot as u8) => Ok(h),
+            Ok(h) => Err(Error::BootedOther(h.slot_number as usize)),
+            Err(err) => Err(Rejected(err)),
         }
     }
 
@@ -169,16 +180,115 @@ impl Client {
         self.send(Command::Select(n))?;
 
         let deadline = Instant::now() + ANSWER_TIMEOUT;
-        let answer = self.wait_for(deadline, |event| match event {
+        let answer = self.wait_for(deadline, ANSWER_TIMEOUT, |event| match event {
             Event::Selected(m) => Some(Ok(m)),
             Event::Error(err) => Some(Err(err)),
             _ => None,
         })?;
 
         match answer {
-            Some(Ok(header)) => Ok(header),
-            Some(Err(err)) => Err(Rejected(err)),
-            None => Err(Error::Timeout(ANSWER_TIMEOUT)),
+            Ok(header) => Ok(header),
+            Err(err) => Err(Rejected(err)),
+        }
+    }
+
+    pub fn erase_slot(&mut self, slot: usize) -> Result<u8, Error> {
+        let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
+        self.send(Command::Erase(n))?;
+
+        let deadline = Instant::now() + ERASE_TIMEOUT;
+        let answer = self.wait_for(deadline, ERASE_TIMEOUT, |event| match event {
+            Event::Erased(erased_slot) => Some(Ok(erased_slot)),
+            Event::Error(err) => Some(Err(err)),
+            _ => None,
+        })?;
+
+        match answer {
+            Ok(erased_slot) if erased_slot == n => Ok(erased_slot),
+            Ok(erased_slot) => Err(Error::ErasedOther {
+                expected: n as usize,
+                got: erased_slot as usize,
+            }),
+            Err(err) => Err(Rejected(err)),
+        }
+    }
+
+    pub fn flash_slot(
+        &mut self,
+        slot: usize,
+        image: &[u8],
+        mut progress: impl FnMut(usize),
+    ) -> Result<SlotHeader, Error> {
+        // let start = Instant::now(); // DEBUG
+
+        let n = u8::try_from(slot).map_err(|_| Error::NoSuchSlot(slot))?;
+
+        // Send initial write command
+        self.send(Command::Write {
+            slot: slot as u8,
+            size: image.len() as u32,
+        })?;
+
+        // eprintln!("[{:>8.3?}] WRITE sent", start.elapsed());
+
+        // Wait for Erased response before sending data
+        let deadline = Instant::now() + ERASE_TIMEOUT;
+        match self.wait_for(deadline, ERASE_TIMEOUT, |event| match event {
+            Event::Erased(slot) => Some(Ok(slot)),
+            Event::Error(err) => Some(Err(err)),
+            _ => None,
+        })? {
+            Ok(slot) if slot == n => {}
+            Ok(slot) => {
+                return Err(Error::ErasedOther {
+                    expected: n as usize,
+                    got: slot as usize,
+                });
+            }
+            Err(err) => return Err(Error::Rejected(err)),
+        }
+
+        // eprintln!("[{:>8.3?}] Erased received", start.elapsed());
+
+        let mut sent: u32 = 0;
+        for chunk in image.chunks(MAX_PAYLOAD) {
+            sent += chunk.len() as u32;
+            self.send(Command::Data(chunk))?;
+
+            // eprintln!("[{:>8.3?}] Data sent", start.elapsed());
+
+            let deadline = Instant::now() + TRANSFER_TIMEOUT;
+            let total = self.wait_for(deadline, TRANSFER_TIMEOUT, |event| match event {
+                Event::Written { total } => Some(Ok(total)),
+                Event::Error(err) => Some(Err(Error::Rejected(err))),
+                _ => None,
+            })??;
+
+            if total != sent {
+                return Err(Error::TransferDesync {
+                    expected: sent,
+                    got: total,
+                });
+            }
+
+            progress(total as usize);
+        }
+
+        // DEBUG
+        let deadline = Instant::now() + ERASE_TIMEOUT; // TODO
+        let answer = self.wait_for(deadline, ERASE_TIMEOUT, |event| match event {
+            Event::Updated(slot_received) => Some(Ok(slot_received)),
+            Event::Error(err) => Some(Err(err)),
+            _ => None,
+        })?;
+
+        match answer {
+            Ok(Ok(header)) => Ok(header),
+            Ok(Err(error)) => Err(Error::Verify {
+                index: n as usize,
+                error,
+            }),
+            Err(err) => Err(Rejected(err)),
         }
     }
 

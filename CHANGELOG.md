@@ -5,33 +5,28 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### TODO
-
-- Fix inconsistency between u8 and usize for slot number across code base
+## [0.2.0] - 2026-12-13
 
 ### Added
 
-- UART as a Board struct field
-- UART is now added as both Indicator and MenuInput by default (configured in `main.rs`, LD2 led indicator is also default)
-- `xtask` 
-- `host-uart`: host-sided uart communication crate/lib
-- `host-core` for back-end-ish functionality of `xtask` code moved into it 
-- `xtask` commands now work over UART
-- `xtask erase` now accepts multiple slots
-- `xtask erase/flash` now show the bootloader's contents afterwards via `scan`
-
-#### Boot-core
-- UART protocol: frames of format `[tag][payload][crc]` encoded using COBS. `Command`s sent to bootloader, `Event`s received by host. Frame reader to construct from from bytes.
-
-#### Boot-frontend
-- UART MenuInput implementation
-- UART Indicator implementation
+- UART control from host: `xtask scan`, `select`, `boot`, `erase`, and `flash app` all communicate over UART by default from now on (`--via uart`, `--via probe` to use probe-rs). This functionality stems from the UART MenuInput and Indicator implementations.
+- Flashing an application over uart provides a progress bar alongside post-transfer slot verification.
+- UART protocol: frames of format `[tag][payload][crc]` encoded using COBS. `Command`s sent to bootloader, `Event`s received by host. Frame reader to construct frames from bytes.
+- `xtask erase` accepts several slots (`1,3`) or `all`
+- Errors as a result of a host `Command` are reported to back the host (xtask receives `Event`).
+- Tests for `boot-core`, specifically the UART protocol and slot validation. Additional compile-time checks have been created for Sector and Slot overlapping.
 
 ### Changed
+- Renamed `boot-frontend` to `boot-logic`. The main bootloader loop is found in `run.rs` which enters the `BootMenu` or Transfer loop (`xtask erase / xtask flash app`).
+- Flash access goes through a `Storage` trait (`FlashStorage` on target, `MemStorage` on the host for tests).
+- Host code split into `xtask`, `host-core`, and `host-uart`.
+- `boot-backend` now only contains the clock and the jump to application (`cortex-m` specific).
+- Split `boot-core/src/layout.rs` into a submodule `layout`
 
-- Refactored `/host` into `xtask`, `host-core`, and `host-uart`
+### Fixed
+- Pressing RESET while a probe-rs connection is active no longer catches a reset, which previously bricked the controller.
+
+Bootloader flash size: 17252 bytes
 
 ## [0.1.0] - 2026-11-27
 
@@ -68,5 +63,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `blinky`: toggles LD2 from a TIM2 interrupt.
 - `pushy`: mirrors B1 onto LD2.
 
-[Unreleased]: https://github.com/Vonky42/stm32-slotted-bootloader/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Vonky42/stm32-slotted-bootloader/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Vonky42/stm32-slotted-bootloader/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Vonky42/stm32-slotted-bootloader/releases/tag/v0.1.0

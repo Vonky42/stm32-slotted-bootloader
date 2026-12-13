@@ -1,5 +1,5 @@
 use crate::input::MenuInput;
-use boot_core::{Command, CommandError, Duration, Instant, Slots};
+use boot_core::{Command, CommandError, Duration, Instant, SLOTS, Slot, Slots};
 
 use crate::indicator::Indicator;
 
@@ -26,13 +26,19 @@ pub enum MenuCommand {
     List,
     BootSlot(usize),
     SelectSlot(usize),
+    Erase(usize),
+    Write { slot: usize, size: u32 },
 }
 
 impl MenuCommand {
     // Command has the same meaning regardless of menu state
     fn is_stateless(&self) -> bool {
         match self {
-            MenuCommand::List | MenuCommand::SelectSlot(_) | MenuCommand::BootSlot(_) => true,
+            MenuCommand::List
+            | MenuCommand::SelectSlot(_)
+            | MenuCommand::BootSlot(_)
+            | MenuCommand::Erase(_)
+            | MenuCommand::Write { slot: _, size: _ } => true,
             MenuCommand::Next | MenuCommand::Arm | MenuCommand::Boot => false,
         }
     }
@@ -42,15 +48,18 @@ impl MenuCommand {
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Action {
     Boot(usize),
+    Flash(FlashOperation),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum FlashOperation {
+    Erase { slot: Slot },
+    Flash { slot: Slot, size: u32 },
 }
 
 impl BootMenu {
-    pub fn new(
-        slots: Slots,
-        indicator: &mut impl Indicator,
-        now: Instant,
-        timeout: Option<Duration>,
-    ) -> Self {
+    pub fn new(slots: Slots, now: Instant, timeout: Option<Duration>) -> Self {
         let first_valid = slots.iter().position(|s| s.is_ok());
         let initial_state = first_valid.map_or(MenuState::NoValidSlot, |selected| {
             MenuState::Selecting(selected)
@@ -66,18 +75,15 @@ impl BootMenu {
             timeout,
             last_activity: now,
         };
-        menu.show(indicator, now);
         menu
     }
 
     /// Forward the boot menu's state to the implemented indicator(s)
     pub fn show(&self, indicator: &mut impl Indicator, now: Instant) {
         match self.state {
-            MenuState::Selecting(slot_index) => indicator.show_selection(
-                slot_index as u8,
-                &self.slots[slot_index].ok().unwrap(),
-                now,
-            ),
+            MenuState::Selecting(slot_index) => {
+                indicator.show_selection(slot_index, &self.slots[slot_index].ok().unwrap(), now)
+            }
             MenuState::Armed(slot_index) => {
                 indicator.show_boot_pending(slot_index, &self.slots[slot_index].ok().unwrap(), now)
             }
@@ -93,7 +99,9 @@ impl BootMenu {
         now: Instant,
     ) -> Option<Action> {
         self.last_activity = now;
-        debug!("[BootMenu/handle]: hadling {}", cmd);
+        let prev_state = self.state;
+        let mut requested = false;
+        debug!("[BootMenu/handle]: handling {}", cmd);
 
         let action = if cmd.is_stateless() {
             // Same meaning in every state
@@ -104,20 +112,24 @@ impl BootMenu {
                 }
                 // Boot slot or return InvalidSlot CommandError
                 MenuCommand::BootSlot(slot) => match self.slots.get(slot) {
-                    Some(Ok(slot)) => {
-                        let index = slot.slot_number as usize;
-                        indicator.show_boot_pending(index, slot, now);
+                    Some(Ok(slot_header)) => {
+                        let index = slot as usize;
+                        indicator.show_boot_pending(index, slot_header, now);
                         Some(Action::Boot(index))
                     }
                     Some(Err(slot_error)) => {
-                        indicator
-                            .report_error(&CommandError::InvalidSlot(slot as u8, *slot_error), now);
+                        indicator.report_error(
+                            &CommandError::InvalidSlot {
+                                index: slot as u8,
+                                error: *slot_error,
+                            },
+                            now,
+                        );
                         None
                     }
                     None => {
-                        unreachable!(
-                            "this slot doesn't exist, but also should not be able to be selected by design?!"
-                        )
+                        indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
+                        None
                     }
                 },
                 // Select slot or return InvalidSlot CommandError
@@ -125,18 +137,39 @@ impl BootMenu {
                     Some(Ok(_)) => {
                         debug!("slot selected now: {}", slot);
                         self.state = MenuState::Selecting(slot);
+                        requested = true;
                         None
                     }
 
                     Some(Err(slot_error)) => {
-                        indicator
-                            .report_error(&CommandError::InvalidSlot(slot as u8, *slot_error), now);
+                        indicator.report_error(
+                            &CommandError::InvalidSlot {
+                                index: slot as u8,
+                                error: *slot_error,
+                            },
+                            now,
+                        );
                         None
                     }
                     None => {
-                        unreachable!(
-                            "this slot doesn't exist, but also should not be able to be selected by design?!"
-                        )
+                        indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
+                        None
+                    }
+                },
+                MenuCommand::Erase(slot) => match SLOTS.get(slot) {
+                    Some(&slot) => Some(Action::Flash(FlashOperation::Erase { slot })),
+                    None => {
+                        indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
+                        None
+                    }
+                },
+                MenuCommand::Write { slot, size } => match SLOTS.get(slot) {
+                    Some(&slot) => {
+                        return Some(Action::Flash(FlashOperation::Flash { slot, size }));
+                    }
+                    None => {
+                        indicator.report_error(&CommandError::NoSuchSlot(slot as u8), now);
+                        None
                     }
                 },
                 _ => None,
@@ -168,26 +201,27 @@ impl BootMenu {
             }
         };
 
-        self.show(indicator, now);
+        if self.state != prev_state || requested {
+            self.show(indicator, now);
+        }
 
         action
     }
 
     /// Run the bootloaders main (menu) loop
     pub fn run(
-        slots: Slots,
+        &mut self,
         input: &mut impl MenuInput,
         indicator: &mut impl Indicator,
-        timeout: Option<Duration>,
         clock: impl Fn() -> Instant,
     ) -> Action {
-        let mut menu = Self::new(slots, indicator, clock(), timeout);
+        // let mut menu = Self::new(slots, clock(), timeout);
         loop {
             let now = clock();
             if let Some(action) = input
                 .poll(now)
-                .and_then(|cmd| menu.handle(cmd, indicator, now))
-                .or_else(|| menu.tick(now))
+                .and_then(|cmd| self.handle(cmd, indicator, now))
+                .or_else(|| self.tick(indicator, now))
             {
                 return action;
             }
@@ -197,7 +231,7 @@ impl BootMenu {
     }
 
     /// Handle time-based menu logic such as the `timeout` if configured
-    pub fn tick(&mut self, now: Instant) -> Option<Action> {
+    pub fn tick(&mut self, indicator: &mut impl Indicator, now: Instant) -> Option<Action> {
         let timeout = self.timeout?;
         if now - self.last_activity < timeout {
             return None;
@@ -208,6 +242,8 @@ impl BootMenu {
                     "boot menu timeout reached. booting selected slot {}",
                     &self.selected().unwrap()
                 );
+                self.state = MenuState::Armed(s);
+                self.show(indicator, now);
                 Some(Action::Boot(s))
             }
             _ => None,
@@ -240,13 +276,22 @@ impl BootMenu {
     }
 }
 
-impl From<Command> for MenuCommand {
-    fn from(cmd: Command) -> Self {
+impl TryFrom<Command<'_>> for MenuCommand {
+    type Error = ();
+
+    fn try_from(cmd: Command) -> Result<Self, ()> {
         match cmd {
-            Command::List => MenuCommand::List,
-            Command::BootSlot(slot) => MenuCommand::BootSlot(slot as usize),
-            Command::Select(slot) => MenuCommand::SelectSlot(slot as usize),
-            Command::Boot => MenuCommand::Boot,
+            Command::List => Ok(MenuCommand::List),
+            Command::BootSlot(slot) => Ok(MenuCommand::BootSlot(slot as usize)),
+            Command::Select(slot) => Ok(MenuCommand::SelectSlot(slot as usize)),
+            Command::Boot => Ok(MenuCommand::Boot),
+            Command::Erase(slot) => Ok(MenuCommand::Erase(slot as usize)),
+            Command::Write { slot, size } => Ok(MenuCommand::Write {
+                slot: slot as usize,
+                size,
+            }),
+            // commands that are not valid when inside the menu: ignore
+            Command::Data(_) => Err(()),
         }
     }
 }

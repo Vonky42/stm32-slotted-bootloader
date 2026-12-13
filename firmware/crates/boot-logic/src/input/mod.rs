@@ -1,4 +1,5 @@
-use crate::{Instant, MenuCommand};
+use crate::MenuCommand;
+use boot_core::Instant;
 
 pub mod debounce;
 pub mod single_button;

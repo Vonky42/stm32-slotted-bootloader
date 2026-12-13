@@ -54,8 +54,8 @@ impl<P: OutputPin> LedIndicator<P> {
 }
 
 impl<P: OutputPin> Indicator for LedIndicator<P> {
-    fn show_selection(&mut self, slot: u8, _info: &SlotHeader, now: Instant) {
-        self.start(Pattern::Blinks(slot + 1), now);
+    fn show_selection(&mut self, slot: usize, _info: &SlotHeader, now: Instant) {
+        self.start(Pattern::Blinks(slot as u8 + 1), now);
     }
 
     fn show_boot_pending(&mut self, _slot: usize, _info: &SlotHeader, now: Instant) {
@@ -63,7 +63,7 @@ impl<P: OutputPin> Indicator for LedIndicator<P> {
     }
 
     // once UART flasing/updating is implemented
-    fn _show_updating(&mut self, now: Instant) {
+    fn show_updating(&mut self, now: Instant) {
         self.start(Pattern::Solid, now)
     }
 

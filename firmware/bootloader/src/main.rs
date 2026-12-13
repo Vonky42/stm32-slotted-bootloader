@@ -4,14 +4,12 @@
 #[macro_use]
 mod fmt;
 mod board;
+mod storage;
 
-use crate::board::Board;
-use boot_backend::{default_slot, jump_to_slot, scan_slots};
-use boot_core::{Duration, FrameReader};
-use boot_frontend::{
-    Action, BootMenu, Indicator, LedIndicator, SingleButton, indicator::uart::UartIndicator,
-    input::uart::UartInput,
-};
+use crate::{board::Board, storage::FlashStorage};
+use boot_backend::jump_to_slot;
+use boot_core::{Duration, FrameReader, default_slot, print_scan, scan_slots};
+use boot_logic::{LedIndicator, SingleButton, UartIndicator, UartInput};
 use cortex_m_rt::entry;
 
 // Debug logging
@@ -32,16 +30,20 @@ fn main() -> ! {
     // Initialized peripherals
     let mut board = Board::init();
 
+    let enter_menu = board.button_pressed();
+
+    let storage = FlashStorage::new(board.flash);
+
     // Scan the flash slots
-    let slots = scan_slots();
+    let slots = scan_slots(&storage);
+    print_scan(&slots); // defmt
 
     // Holding the user button and the reset button enters the boot menu
-    // if !board.button_pressed() {
-    //     if let Some(slot) = default_slot(&slots) {
-    //         jump_to_slot(slot);
-    //     }
-    // }
-    // DEBUG
+    if !enter_menu {
+        if let Some(slot) = default_slot(&slots) {
+            jump_to_slot(slot);
+        }
+    }
 
     let now = boot_backend::clock::now();
     let (tx, rx) = board.uart.split();
@@ -56,18 +58,18 @@ fn main() -> ! {
         UartInput::new(rx, reader),
     );
 
-    // Start the bootloader menu
-    let Action::Boot(slot_to_boot) = BootMenu::run(
+    // Start the main bootloader logic & menu
+    let slot = boot_logic::run(
         slots,
         &mut input,
         &mut indicator,
-        // MENU_TIMEOUT,
-        None, // DEBUG UART TESTING
-        boot_backend::clock::now,
+        MENU_TIMEOUT,
+        || boot_backend::clock::now(),
+        storage,
     );
-    indicator.flush();
 
     // TODO: de-init uart peripherals
 
-    jump_to_slot(slot_to_boot);
+    // Perform the boot jump
+    jump_to_slot(slot);
 }

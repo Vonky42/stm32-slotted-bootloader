@@ -1,4 +1,6 @@
-use crate::{ERASED, RAM, SLOT_COUNT, SLOT_MAGIC, Slot, SlotHeader, header_crc, image_crc};
+use crate::{
+    ERASED, RAM, Region, SLOT_COUNT, SLOT_MAGIC, Slot, SlotHeader, Storage, header_crc, image_crc,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -36,10 +38,10 @@ pub fn validate_header(slot: Slot, header: &SlotHeader) -> Result<SlotHeader, Sl
     // Valid header CRC: the remaining header fields can now be trusted
 
     // Built for this slot?
-    if header.slot_number != slot.index {
+    if header.slot_number != slot.index as u8 {
         return Err(WrongSlot {
             built_for: header.slot_number,
-            found_in: slot.index,
+            found_in: slot.index as u8,
         });
     }
 
@@ -69,8 +71,6 @@ pub fn validate_image(
     }
 
     // Vector table
-    // let msp: u32 = unsafe { (application.base as *const u32).read() };
-    // let rv: u32 = unsafe { (application.base as *const u32).add(1).read() };
     let msp = u32::from_le_bytes(image[0..4].try_into().unwrap());
     let rv = u32::from_le_bytes(image[4..8].try_into().unwrap());
 
@@ -86,15 +86,26 @@ pub fn validate_image(
     Ok(*header)
 }
 
-pub fn validate(slot: Slot) -> Result<SlotHeader, SlotError> {
-    let header = unsafe { *SlotHeader::at(&slot) };
+pub fn validate(storage: &impl Storage, slot: Slot) -> Result<SlotHeader, SlotError> {
+    // Validate header
+    let header_bytes = storage
+        .read(slot.header_region())
+        .first_chunk()
+        .expect("header region is larger than SlotHeader");
+    let header = SlotHeader::from_bytes(header_bytes);
     validate_header(slot, &header)?;
-    let image = unsafe {
-        core::slice::from_raw_parts(
-            slot.application_region().base as *const u8,
-            header.image_size as usize,
-        )
-    };
+
+    // Validate image size (must fit)
+    let application = slot.application_region();
+    if header.image_size > application.length {
+        return Err(SlotError::BadSize(header.image_size));
+    }
+
+    // Validate image
+    let image = storage.read(Region {
+        base: application.base,
+        length: header.image_size,
+    });
     validate_image(slot, &header, image)?;
     Ok(header)
 }
