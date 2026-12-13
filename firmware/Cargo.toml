@@ -21,6 +21,12 @@ stm32f4xx-hal   = { version = "0.23.0", features = ["stm32f411"] }
 crc             = "3"
 embedded-hal    = "1.0"
 
+# Note that debug build does not fit (as of 2026-12-13)
+[profile.dev]
+opt-level       = "s"
+debug           = true
+lto             = true
+
 [profile.release]
 opt-level       = "s"
 debug           = true
